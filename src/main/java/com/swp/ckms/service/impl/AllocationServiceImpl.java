@@ -5,6 +5,7 @@ import com.swp.ckms.dto.request.AllocationAdjustmentRequest.OrderItemAdjustment;
 import com.swp.ckms.dto.response.AllocationPreviewResponse;
 import com.swp.ckms.dto.response.AllocationPreviewResponse.ProposedItemAllocation;
 import com.swp.ckms.dto.response.AllocationPreviewResponse.ProposedOrderAllocation;
+import com.swp.ckms.dto.response.MaterialRequirementResponse;
 import com.swp.ckms.dto.response.ProductionPlanResponse;
 import com.swp.ckms.entity.*;
 import com.swp.ckms.enums.OrderStatus;
@@ -41,7 +42,8 @@ public class AllocationServiceImpl implements AllocationService {
 
     @Override
     @Transactional
-    public ProductionPlanResponse confirmAllocation(Long planId, Long requestVersion, AllocationAdjustmentRequest adjustmentRequest) {
+    public ProductionPlanResponse confirmAllocation(Long planId, Long requestVersion,
+            AllocationAdjustmentRequest adjustmentRequest) {
         // Step 1: Security & Identity validation
         UserContext ctx = SecurityUtils.getCurrentUserContext();
         if (ctx == null) {
@@ -49,7 +51,7 @@ public class AllocationServiceImpl implements AllocationService {
         }
         userRepository.findById(ctx.getUserId())
                 .orElseThrow(() -> new AccessDeniedException("User not found in system"));
-        
+
         ProductionPlan plan = productionPlanRepository.findById(planId)
                 .orElseThrow(() -> new ResourceNotFoundException("Production Plan not found with id: " + planId));
 
@@ -58,14 +60,16 @@ public class AllocationServiceImpl implements AllocationService {
         }
 
         if (plan.getStatus() != ProductionPlanStatus.PRODUCED) {
-            throw new OrderAssignmentConflictException("Production Plan is not in PRODUCED state. Current state: " + plan.getStatus());
+            throw new OrderAssignmentConflictException(
+                    "Production Plan is not in PRODUCED state. Current state: " + plan.getStatus());
         }
 
         if (requestVersion != null) {
             plan.setVersion(requestVersion);
         }
 
-        if (adjustmentRequest != null && adjustmentRequest.getAdjustments() != null && !adjustmentRequest.getAdjustments().isEmpty()) {
+        if (adjustmentRequest != null && adjustmentRequest.getAdjustments() != null
+                && !adjustmentRequest.getAdjustments().isEmpty()) {
             confirmAllocationWithAdjustments(plan, adjustmentRequest);
         } else {
             allocateProducedQuantity(plan);
@@ -86,16 +90,22 @@ public class AllocationServiceImpl implements AllocationService {
 
         List<ProductionOutput> outputs = productionOutputRepository.findByProductionPlan_PlanId(planId);
         List<StoreOrder> orders = storeOrderRepository.findByProductionPlan_PlanId(planId);
-        
+
         orders.sort((o1, o2) -> {
             LocalDateTime t1 = o1.getOrderDate();
             LocalDateTime t2 = o2.getOrderDate();
-            if (t1 == null) return (t2 == null) ? 0 : -1;
-            if (t2 == null) return 1;
+            if (t1 == null)
+                return (t2 == null) ? 0 : -1;
+            if (t2 == null)
+                return 1;
             return t1.compareTo(t2);
         });
 
         Map<Long, BigDecimal> availableQtyByProduct = outputs.stream()
+                .collect(Collectors.toMap(out -> out.getProduct().getId(), out -> out.getActualProducedQty()));
+
+        // Snapshot the initial stock PER PRODUCT before greedy loop consumes it
+        Map<Long, BigDecimal> initialStockByProduct = outputs.stream()
                 .collect(Collectors.toMap(out -> out.getProduct().getId(), out -> out.getActualProducedQty()));
 
         List<ProposedOrderAllocation> proposedOrders = new ArrayList<>();
@@ -121,6 +131,7 @@ public class AllocationServiceImpl implements AllocationService {
                         .productName(detail.getProduct().getName())
                         .requestedQty(requestedQty)
                         .proposedQty(proposedQty)
+                        .stockQuantity(initialStockByProduct.getOrDefault(productId, BigDecimal.ZERO))
                         .build());
             }
 
@@ -134,6 +145,13 @@ public class AllocationServiceImpl implements AllocationService {
         return AllocationPreviewResponse.builder()
                 .planId(planId)
                 .orders(proposedOrders)
+                .materials(storeOrderRepository.getMaterialRequirementsForPlan(planId).stream()
+                        .map(req -> MaterialRequirementResponse.builder()
+                                .materialId(req.getMaterial().getId())
+                                .materialName(req.getMaterial().getName())
+                                .requiredQuantity(req.getTotal())
+                                .build())
+                        .collect(Collectors.toList()))
                 .build();
     }
 
@@ -146,15 +164,14 @@ public class AllocationServiceImpl implements AllocationService {
         Map<Long, BigDecimal> totalAllocatedPerProduct = request.getAdjustments().stream()
                 .collect(Collectors.groupingBy(
                         OrderItemAdjustment::getProductId,
-                        Collectors.reducing(BigDecimal.ZERO, OrderItemAdjustment::getFinalQty, BigDecimal::add)
-                ));
+                        Collectors.reducing(BigDecimal.ZERO, OrderItemAdjustment::getFinalQty, BigDecimal::add)));
 
         for (Map.Entry<Long, BigDecimal> entry : totalAllocatedPerProduct.entrySet()) {
             BigDecimal actualAvailable = actualProducedMap.getOrDefault(entry.getKey(), BigDecimal.ZERO);
             if (entry.getValue().compareTo(actualAvailable) > 0) {
                 throw new BusinessRuleViolationException(
-                    "Total allocated quantity for product " + entry.getKey() + " (" + entry.getValue() + 
-                    ") exceeds actual produced quantity (" + actualAvailable + ")");
+                        "Total allocated quantity for product " + entry.getKey() + " (" + entry.getValue() +
+                                ") exceeds actual produced quantity (" + actualAvailable + ")");
             }
         }
 
@@ -165,14 +182,15 @@ public class AllocationServiceImpl implements AllocationService {
         for (Map.Entry<Long, List<OrderItemAdjustment>> entry : adjustmentsByOrder.entrySet()) {
             StoreOrder order = storeOrderRepository.findById(entry.getKey())
                     .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + entry.getKey()));
-            
+
             BigDecimal newTotalAmount = BigDecimal.ZERO;
-            
+
             for (OrderItemAdjustment adj : entry.getValue()) {
                 OrderDetail detail = order.getOrderDetails().stream()
                         .filter(d -> d.getProduct().getId().equals(adj.getProductId()))
                         .findFirst()
-                        .orElseThrow(() -> new ResourceNotFoundException("Product " + adj.getProductId() + " not in order " + order.getOrderId()));
+                        .orElseThrow(() -> new ResourceNotFoundException(
+                                "Product " + adj.getProductId() + " not in order " + order.getOrderId()));
 
                 allocationItemRepository.save(AllocationItem.builder()
                         .productionPlan(plan)
@@ -202,12 +220,14 @@ public class AllocationServiceImpl implements AllocationService {
     private void allocateProducedQuantity(ProductionPlan plan) {
         List<ProductionOutput> outputs = productionOutputRepository.findByProductionPlan_PlanId(plan.getPlanId());
         List<StoreOrder> orders = storeOrderRepository.findByProductionPlan_PlanId(plan.getPlanId());
-        
+
         orders.sort((o1, o2) -> {
             LocalDateTime t1 = o1.getOrderDate();
             LocalDateTime t2 = o2.getOrderDate();
-            if (t1 == null) return (t2 == null) ? 0 : -1;
-            if (t2 == null) return 1;
+            if (t1 == null)
+                return (t2 == null) ? 0 : -1;
+            if (t2 == null)
+                return 1;
             return t1.compareTo(t2);
         });
 

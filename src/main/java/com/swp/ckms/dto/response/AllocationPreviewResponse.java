@@ -15,6 +15,7 @@ import java.util.List;
 public class AllocationPreviewResponse {
     private Long planId;
     private List<ProposedOrderAllocation> orders;
+    private List<MaterialRequirementResponse> materials;
 
     @Data
     @Builder
@@ -34,6 +35,7 @@ public class AllocationPreviewResponse {
         private Long productId;
         private String productName;
         private BigDecimal requestedQty;
-        private BigDecimal proposedQty; 
+        private BigDecimal proposedQty;
+        private BigDecimal stockQuantity; // Total actual produced/available quantity for this product
     }
 }
