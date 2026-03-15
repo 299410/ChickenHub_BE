@@ -59,4 +59,19 @@ public class KitchenInventoryController {
                 .timestamp(LocalDateTime.now())
                 .build());
     }
+    @GetMapping("/summary")
+    @PreAuthorize("hasAuthority('VIEW_KITCHEN_INVENTORY')")
+    public ResponseEntity<ApiResponse<List<com.swp.ckms.dto.response.KitchenInventorySummaryResponse>>> getInventorySummary() {
+        com.swp.ckms.security.UserContext ctx = com.swp.ckms.security.SecurityUtils.getCurrentUserContext();
+        if (ctx == null || ctx.getCoordinatorId() == null) {
+            throw new org.springframework.security.access.AccessDeniedException("User is not a kitchen coordinator");
+        }
+        
+        return ResponseEntity.ok(ApiResponse.<List<com.swp.ckms.dto.response.KitchenInventorySummaryResponse>>builder()
+                .status(HttpStatus.OK.value())
+                .message("Kitchen inventory summary retrieved successfully")
+                .data(inventoryService.getInventorySummary(ctx.getCoordinatorId()))
+                .timestamp(LocalDateTime.now())
+                .build());
+    }
 }

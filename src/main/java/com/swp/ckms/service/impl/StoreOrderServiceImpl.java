@@ -447,7 +447,6 @@ public class StoreOrderServiceImpl implements StoreOrderService {
     }
 
     @Override
-    @Transactional
     public StoreOrderResponse submitOrder(Long id, String username) {
 
         StoreOrder order = storeOrderRepository.findById(id)
@@ -500,5 +499,66 @@ public class StoreOrderServiceImpl implements StoreOrderService {
         }
 
         return mapToOrderResponse(savedOrder);
+    }
+
+    @Override
+    @Transactional
+    public StoreOrderResponse approveOrder(Long id) {
+        return updateOrderStatus(id, OrderStatus.APPROVED);
+    }
+
+    @Override
+    @Transactional
+    public StoreOrderResponse rejectOrder(Long id, String reason) {
+        StoreOrder order = storeOrderRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with ID: " + id));
+        
+        // You might want to save the reason somewhere, e.g., in a comment or a specific field
+        // For now, let's just log it and proceed with Rejection
+        log.info("Rejecting order {} with reason: {}", id, reason);
+        
+        return updateOrderStatus(id, OrderStatus.REJECTED);
+    }
+
+    @Override
+    public void notifyOrder(Long id) {
+        StoreOrder order = storeOrderRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with ID: " + id));
+        
+        // Trigger manual notification logic (reuse existing notification logic)
+        try {
+            String recipient = recipientResolver.resolveStoreManagerEmail(order.getStore().getStoreId(), order.getCreatedByUser().getUserId());
+            if (recipient != null) {
+                java.util.Map<String, Object> payload = new java.util.HashMap<>();
+                payload.put("orderId", order.getOrderId());
+                payload.put("storeName", order.getStore().getName());
+                payload.put("status", order.getStatus().name());
+                payload.put("totalAmount", order.getTotalAmount());
+                payload.put("orderDate", order.getOrderDate().toString());
+                payload.put("dashboardLink", "http://localhost:5173/history");
+                
+                List<java.util.Map<String, Object>> items = order.getOrderDetails().stream()
+                        .map(d -> java.util.Map.<String, Object>of(
+                                "productName", d.getProduct().getName(),
+                                "quantity", d.getQuantity(),
+                                "unitPrice", d.getUnitPrice()
+                        ))
+                        .collect(Collectors.toList());
+                payload.put("items", items);
+                
+                String dedupKey = "ORDER_MANUAL_NOTIFY_" + order.getOrderId() + "_" + System.currentTimeMillis();
+                
+                notificationService.createEmailNotification(
+                        com.swp.ckms.enums.NotificationType.ORDER_STATUS_CHANGED,
+                        recipient,
+                        "order-status-update.html", // generic template
+                        payload,
+                        dedupKey
+                );
+            }
+        } catch (Exception e) {
+            log.error("Failed to trigger manual order notification", e);
+            throw new RuntimeException("Failed to send notification email");
+        }
     }
 }

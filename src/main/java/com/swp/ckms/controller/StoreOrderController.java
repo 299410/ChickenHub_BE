@@ -118,4 +118,26 @@ public class StoreOrderController {
         storeOrderService.cancelOrder(id, authentication.getName());
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/{id}/approve")
+    @PreAuthorize("hasAuthority('APPROVE_STORE_ORDER')")
+    public ResponseEntity<StoreOrderResponse> approveOrder(@PathVariable Long id) {
+        return ResponseEntity.ok(storeOrderService.approveOrder(id));
+    }
+
+    @PostMapping("/{id}/reject")
+    @PreAuthorize("hasAuthority('APPROVE_STORE_ORDER')")
+    public ResponseEntity<StoreOrderResponse> rejectOrder(
+            @PathVariable Long id,
+            @RequestBody java.util.Map<String, String> body) {
+        String reason = body.getOrDefault("reason", "No reason provided");
+        return ResponseEntity.ok(storeOrderService.rejectOrder(id, reason));
+    }
+
+    @PostMapping("/{id}/notify")
+    @PreAuthorize("hasAuthority('APPROVE_STORE_ORDER')")
+    public ResponseEntity<Void> notifyOrder(@PathVariable Long id) {
+        storeOrderService.notifyOrder(id);
+        return ResponseEntity.ok().build();
+    }
 }

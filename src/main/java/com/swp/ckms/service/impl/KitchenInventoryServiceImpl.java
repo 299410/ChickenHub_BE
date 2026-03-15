@@ -132,6 +132,38 @@ public class KitchenInventoryServiceImpl implements KitchenInventoryService {
         return total != null ? total : BigDecimal.ZERO;
     }
 
+    @Override
+    public List<com.swp.ckms.dto.response.KitchenInventorySummaryResponse> getInventorySummary(Long kitchenId) {
+        List<KitchenStockItem> items = stockItemRepository.findAll().stream()
+                .filter(i -> i.getWarehouse().getKitchen().getKitchenId().equals(kitchenId))
+                .collect(Collectors.toList());
+
+        // Group by product/material name and aggregate quantity
+        java.util.Map<String, com.swp.ckms.dto.response.KitchenInventorySummaryResponse> summaryMap = new java.util.HashMap<>();
+
+        for (KitchenStockItem item : items) {
+            String name = item.getMaterial() != null ? item.getMaterial().getName() : item.getProduct().getName();
+            String unit = item.getMaterial() != null ? item.getMaterial().getUnit().name() : item.getProduct().getUnit().name();
+            String type = item.getMaterial() != null ? "MATERIAL" : "PRODUCT";
+
+            summaryMap.compute(name, (k, existing) -> {
+                if (existing == null) {
+                    return com.swp.ckms.dto.response.KitchenInventorySummaryResponse.builder()
+                            .itemName(name)
+                            .totalQuantity(item.getQuantity())
+                            .unit(unit)
+                            .itemType(type)
+                            .build();
+                } else {
+                    existing.setTotalQuantity(existing.getTotalQuantity().add(item.getQuantity()));
+                    return existing;
+                }
+            });
+        }
+
+        return new ArrayList<>(summaryMap.values());
+    }
+
     // --- Private Helper Methods ---
 
     private KitchenWarehouse verifyWarehouseExists(Long warehouseId) {

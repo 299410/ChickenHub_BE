@@ -1,6 +1,7 @@
 package com.swp.ckms.service;
 
 import com.swp.ckms.dto.request.KitchenStockImportRequest;
+import com.swp.ckms.dto.response.KitchenInventorySummaryResponse;
 import com.swp.ckms.dto.response.KitchenStockItemResponse;
 
 import java.math.BigDecimal;
@@ -17,4 +18,6 @@ public interface KitchenInventoryService {
     BigDecimal getMaterialTotalQuantity(Long warehouseId, Long materialId);
 
     BigDecimal getProductTotalQuantity(Long warehouseId, Long productId);
+
+    List<KitchenInventorySummaryResponse> getInventorySummary(Long kitchenId);
 }
