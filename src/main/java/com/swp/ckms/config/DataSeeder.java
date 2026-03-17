@@ -104,7 +104,7 @@ public class DataSeeder implements CommandLineRunner {
                                 "ORGANIZE_PRODUCTION", "CREATE_PRODUCTION_PLAN", "VIEW_PRODUCTION_PLAN",
                                 "UPDATE_PRODUCTION_PLAN", "MANAGE_STORES",
                                 "VIEW_SHIPMENT",
-                                "VIEW_PRODUCT", "VIEW_MATERIAL",
+                                "VIEW_PRODUCT", "VIEW_MATERIAL", "VIEW_RECIPE",
                                 "VIEW_KITCHEN_INVENTORY","CREATE_SHIPMENT","PREPARE_SHIPMENT","VIEW_SHIPMENT","CONFIRM_SHIPMENT","START_SHIPMENT","CANCEL_SHIPMENT"));
                 Set<Privilege> coordinatorPrivileges = allPrivileges.stream()
                                 .filter(p -> coordinatorCodes.contains(p.getCode()))

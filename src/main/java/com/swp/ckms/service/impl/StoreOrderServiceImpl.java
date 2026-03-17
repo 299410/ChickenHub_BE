@@ -424,6 +424,7 @@ public class StoreOrderServiceImpl implements StoreOrderService {
                 .storeId(order.getStore().getStoreId())
                 .createdByUserId(order.getCreatedByUser().getUserId())
                 .orderDate(order.getOrderDate())
+                .deliveryDate(order.getDeliveryDate())
                 .status(order.getStatus().name())
                 .batchId(order.getBatchId())
                 .totalAmount(order.getTotalAmount())
@@ -499,6 +500,18 @@ public class StoreOrderServiceImpl implements StoreOrderService {
             log.error("Failed to trigger order submission notification", e);
         }
 
+        return mapToOrderResponse(savedOrder);
+    }
+
+    @Override
+    @Transactional
+    public StoreOrderResponse rescheduleOrder(Long id, java.time.LocalDate deliveryDate) {
+        StoreOrder order = storeOrderRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with ID: " + id));
+
+        order.setDeliveryDate(deliveryDate);
+        StoreOrder savedOrder = storeOrderRepository.save(order);
+        
         return mapToOrderResponse(savedOrder);
     }
 }

@@ -118,4 +118,19 @@ public class StoreOrderController {
         storeOrderService.cancelOrder(id, authentication.getName());
         return ResponseEntity.noContent().build();
     }
+
+    @PatchMapping("/reschedule/{id}")
+    @PreAuthorize("hasAuthority('APPROVE_STORE_ORDER')")
+    public ResponseEntity<StoreOrderResponse> rescheduleOrder(
+            @PathVariable Long id,
+            @RequestBody RescheduleRequest body) {
+        java.time.LocalDate deliveryDate = java.time.LocalDate.parse(body.getDeliveryDate());
+        StoreOrderResponse response = storeOrderService.rescheduleOrder(id, deliveryDate);
+        return ResponseEntity.ok(response);
+    }
+
+    @lombok.Data
+    public static class RescheduleRequest {
+        private String deliveryDate;
+    }
 }
