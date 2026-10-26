@@ -1,4 +1,4 @@
-version: '3.8'
+version: "3.8"
 
 services:
   ckms-backend:
@@ -12,12 +12,13 @@ services:
       # Sẽ truyền các thông số môi trường thật lúc chạy hoặc load từ .env trên server
       - SPRING_PROFILES_ACTIVE=prod
       # --- Thông tin từ .env gốc sẽ điền ở server ---
-      - DB_URL=${SUPBASE_DB_URL}
-      - DB_USERNAME=${SUPBASE_DB_USERNAME}
-      - DB_PASSWORD=${SUPBASE_DB_PASSWORD}
+      - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL}
+      - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
+      - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
       - JWT_SECRET=${JWT_SECRET}
       - JWT_EXPIRATION=${JWT_EXPIRATION}
       - SERVER_PORT=8080
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS}
       - FRONTEND_VERIFY_URL=${FRONTEND_VERIFY_URL}
       - FRONTEND_RESET_PASSWORD_URL=${FRONTEND_RESET_PASSWORD_URL}
       - VNPAY_TMN_CODE=${VNPAY_TMN_CODE}

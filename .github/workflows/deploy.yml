@@ -1,0 +1,43 @@
+name: Deploy to DigitalOcean VPS
+
+on:
+  push:
+    branches:
+      - prod
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to DigitalOcean VPS
+        uses: appleboy/ssh-action@master
+        with:
+          host: 168.144.111.193
+          username: root
+          key: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          command_timeout: "30m"
+          script_stop: true
+          script: |
+            mkdir -p /opt/ckms-backend
+            cd /opt/ckms-backend
+
+            # Cài đặt code vào thư mục
+            if [ ! -d ".git" ]; then
+              echo "Cloning repository..."
+              git clone https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/299410/Group1_Topic7_BE.git temp_repo
+              # Copy toàn bộ file (bao gồm file ẩn như .git) ra ngoài
+              cp -r temp_repo/. ./
+              rm -rf temp_repo
+              git checkout prod
+            else
+              echo "Updating repository..."
+              git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/299410/Group1_Topic7_BE.git
+              git fetch origin
+              git reset --hard origin/prod
+            fi
+
+            echo "Building and starting Docker containers..."
+            docker compose -f docker-compose.prod.yml up -d --build
+
+            docker image prune -f
