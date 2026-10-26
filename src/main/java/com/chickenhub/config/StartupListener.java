@@ -47,19 +47,19 @@ public class StartupListener implements ApplicationListener<ApplicationReadyEven
                 "                                                                         \n" +
                 "       CHICKENHUB B2B SUPPLY CHAIN MANAGEMENT SYSTEM - MODULAR MONOLITH  \n" +
                 "=========================================================================================\n" +
-                "  Ứng dụng đã khởi động THÀNH CÔNG và sẵn sàng phục vụ!\n" +
+                "  Application started SUCCESSFULLY and is ready to serve requests!\n" +
                 "\n" +
-                "  - Môi trường (Profile): " + activeProfiles + "\n" +
+                "  - Environment (Profile): " + activeProfiles + "\n" +
                 "  - Local Access:         " + protocol + "://localhost:" + serverPort + contextPath + "\n" +
                 "  - Network Access:       " + protocol + "://" + hostAddress + ":" + serverPort + contextPath + "\n" +
                 "  - Swagger UI:           " + protocol + "://localhost:" + serverPort + contextPath + "/swagger-ui/index.html\n" +
                 "  - OpenAPI Docs:         " + protocol + "://localhost:" + serverPort + contextPath + "/v3/api-docs\n" +
                 "\n" +
-                "  [Tài khoản Test mặc định - Mật khẩu chung: Password123!]\n" +
-                "  * Quản trị viên (ADMIN):          admin@chickenhub.vn\n" +
-                "  * Điều phối trung tâm (COORD):    coordinator@chickenhub.vn\n" +
-                "  * Nhân viên Bếp (KITCHEN_STAFF):  kitchen@chickenhub.vn\n" +
-                "  * Nhân viên Cửa hàng (STORE_STAFF): store@chickenhub.vn (Cửa hàng: FS-01)\n" +
+                "  [Default Test Accounts - Common Password: Password123!]\n" +
+                "  * ADMIN (ADMIN):          admin@chickenhub.vn\n" +
+                "  * Coordinator (COORD):    coordinator@chickenhub.vn\n" +
+                "  * KITCHEN_STAFF (KITCHEN_STAFF):  kitchen@chickenhub.vn\n" +
+                "  * STORE_STAFF (STORE_STAFF): store@chickenhub.vn (Store: FS-01)\n" +
                 "=========================================================================================\n");
     }
 }
