@@ -21,8 +21,9 @@ public class RecipeDetail {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "recipe_id", nullable = false)
-    private Long recipeId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "recipe_id", nullable = false)
+    private Recipe recipe;
 
     @Column(name = "material_id", nullable = false)
     private Long materialId;
@@ -30,11 +31,11 @@ public class RecipeDetail {
     @Column(name = "required_quantity", nullable = false, precision = 18, scale = 3)
     private BigDecimal requiredQuantity;
 
-    public RecipeDetail(Long recipeId, Long materialId, BigDecimal requiredQuantity) {
+    public RecipeDetail(Recipe recipe, Long materialId, BigDecimal requiredQuantity) {
         if (MoneyUtils.isZeroOrNegative(requiredQuantity)) {
             throw new DomainRuleViolationException("Định mức nguyên liệu phải lớn hơn 0");
         }
-        this.recipeId = recipeId;
+        this.recipe = recipe;
         this.materialId = materialId;
         this.requiredQuantity = MoneyUtils.roundQuantity(requiredQuantity);
     }
@@ -44,5 +45,9 @@ public class RecipeDetail {
             throw new DomainRuleViolationException("Định mức nguyên liệu phải lớn hơn 0");
         }
         this.requiredQuantity = MoneyUtils.roundQuantity(newQuantity);
+    }
+
+    public Long getRecipeId() {
+        return recipe != null ? recipe.getId() : null;
     }
 }

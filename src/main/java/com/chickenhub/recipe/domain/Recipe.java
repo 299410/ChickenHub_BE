@@ -51,8 +51,7 @@ public class Recipe extends BaseAuditableEntity {
     @Column(name = "retired_at")
     private Instant retiredAt;
 
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
-    @JoinColumn(name = "recipe_id")
+    @OneToMany(mappedBy = "recipe", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<RecipeDetail> details = new ArrayList<>();
 
     public Recipe(Long productId, int versionNumber, BigDecimal standardYield, String instructions) {
@@ -72,7 +71,7 @@ public class Recipe extends BaseAuditableEntity {
         if (exists) {
             throw new DomainRuleViolationException("Nguyên liệu này đã có trong công thức, vui lòng cập nhật số lượng thay vì thêm mới");
         }
-        details.add(new RecipeDetail(this.id, materialId, requiredQuantity));
+        details.add(new RecipeDetail(this, materialId, requiredQuantity));
     }
 
     public void activate() {
