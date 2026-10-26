@@ -18,7 +18,7 @@
 | Phase | Module / Trọng tâm | Trách nhiệm cốt lõi | Status | Progress |
 |---|---|---|---|---|
 | **Phase 1** | **Foundation Platform** | `config`, `security` (JWT, RBAC), `shared` (ApiResponse, GlobalException, Auditing, MoneyUtils), `ChickenHubApplication` | ✅ Complete | 100% |
-| **Phase 2** | **Master Data & Identity** | `identity` (Users, Roles, Auth), `organization` (Kitchen, Store, Warehouse), `catalog` (Products, UoM, Materials), `recipe` (Recipe Versioning) | ⬜ Pending | 0% |
+| **Phase 2** | **Master Data & Identity** | `identity` (Users, Roles, Auth), `organization` (Kitchen, Store, Warehouse), `catalog` (Products, UoM, Materials), `recipe` (Recipe Versioning) | ✅ Complete | 100% |
 | **Phase 3** | **Ordering & Commercial** | `ordering`: 9 trạng thái State Machine, Khóa `UNDER_REVIEW`, Chốt `unit_price_snapshot` lúc `APPROVED`, Tính Confirmed Demand | ⬜ Pending | 0% |
 | **Phase 4** | **Production Planning** | `production`: 1 Plan = 1 Product + 1 Recipe Snapshot, Phong tỏa NVL (`MaterialReservation`), Trừ kho vật lý khi `startProduction()` | ⬜ Pending | 0% |
 | **Phase 5** | **Multi-tier Inventory Ledger** | `inventory`: 3 kho độc lập (`material`, `finishedgoods`, `store`), Lô hạn, Thuật toán **FEFO** (`expiry_date ASC`), Ràng buộc **MRSL**, Append-only Movements | ⬜ Pending | 0% |
@@ -29,6 +29,6 @@
 ---
 
 ## 3. Quick Commands
-- Bắt đầu triển khai Phase 2: `/code phase-02`
+- Bắt đầu triển khai Phase 3: `/code phase-03`
 - Kiểm tra tiến độ tổng thể: `/next`
 - Lưu bộ não/ngữ cảnh: `/save-brain`
