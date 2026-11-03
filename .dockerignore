@@ -7,3 +7,4 @@ target/
 *.md
 compile_log.txt
 tmp_test_result.log
+src/legacy/
