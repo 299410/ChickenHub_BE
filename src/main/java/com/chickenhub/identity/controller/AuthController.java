@@ -1,6 +1,7 @@
 package com.chickenhub.identity.controller;
 
 import com.chickenhub.identity.dto.AuthResponse;
+import com.chickenhub.identity.dto.ChangePasswordRequest;
 import com.chickenhub.identity.dto.LoginRequest;
 import com.chickenhub.identity.dto.RefreshTokenRequest;
 import com.chickenhub.identity.dto.UserResponse;
@@ -12,6 +13,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -43,5 +45,14 @@ public class AuthController {
         Long userId = CurrentUser.getUserId();
         UserResponse response = userService.getUserById(userId);
         return ApiResponse.success(response);
+    }
+
+    @PostMapping("/change-password")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Người dùng tự thay đổi mật khẩu của chính mình")
+    public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        Long userId = CurrentUser.getUserId();
+        authService.changePassword(userId, request);
+        return ApiResponse.success("Đổi mật khẩu thành công", null);
     }
 }

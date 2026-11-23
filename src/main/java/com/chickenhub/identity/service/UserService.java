@@ -4,6 +4,7 @@ import com.chickenhub.identity.domain.Role;
 import com.chickenhub.identity.domain.RoleCode;
 import com.chickenhub.identity.domain.User;
 import com.chickenhub.identity.domain.UserStatus;
+import com.chickenhub.identity.dto.AdminResetPasswordRequest;
 import com.chickenhub.identity.dto.UserCreateRequest;
 import com.chickenhub.identity.dto.UserResponse;
 import com.chickenhub.identity.repository.RoleRepository;
@@ -84,5 +85,26 @@ public class UserService {
             user.deactivate();
         }
         return UserResponse.fromEntity(user);
+    }
+
+    @Transactional
+    public void resetPassword(Long targetUserId, AdminResetPasswordRequest request, Long actorUserId) {
+        User targetUser = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new BaseException(ErrorCode.USER_NOT_FOUND));
+
+        // Hierarchy Protection: If actor is MANAGER, they cannot reset password of an ADMIN
+        if (actorUserId != null) {
+            User actor = userRepository.findById(actorUserId).orElse(null);
+            if (actor != null && !actor.hasRole(RoleCode.ADMIN) && actor.hasRole(RoleCode.MANAGER)) {
+                if (targetUser.hasRole(RoleCode.ADMIN)) {
+                    throw new BaseException(ErrorCode.FORBIDDEN, "Quản lý (MANAGER) không có quyền đặt lại mật khẩu cho Quản trị viên (ADMIN)");
+                }
+            }
+        }
+
+        targetUser.changePassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(targetUser);
+
+        log.info("Actor id={} reset password for user {} (id={})", actorUserId, targetUser.getEmail(), targetUser.getId());
     }
 }

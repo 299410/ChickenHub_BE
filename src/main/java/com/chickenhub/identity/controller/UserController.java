@@ -1,9 +1,11 @@
 package com.chickenhub.identity.controller;
 
 import com.chickenhub.identity.domain.UserStatus;
+import com.chickenhub.identity.dto.AdminResetPasswordRequest;
 import com.chickenhub.identity.dto.UserCreateRequest;
 import com.chickenhub.identity.dto.UserResponse;
 import com.chickenhub.identity.service.UserService;
+import com.chickenhub.security.CurrentUser;
 import com.chickenhub.shared.dto.ApiResponse;
 import com.chickenhub.shared.pagination.PageRequestDto;
 import com.chickenhub.shared.pagination.PageResponse;
@@ -52,5 +54,14 @@ public class UserController {
     public ApiResponse<UserResponse> updateStatus(@PathVariable Long id, @RequestParam UserStatus status) {
         UserResponse response = userService.updateStatus(id, status);
         return ApiResponse.success("Cập nhật trạng thái thành công", response);
+    }
+
+    @PostMapping("/{id}/reset-password")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @Operation(summary = "Quản trị viên đặt lại mật khẩu cho người dùng")
+    public ApiResponse<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody AdminResetPasswordRequest request) {
+        Long actorUserId = CurrentUser.getUserId();
+        userService.resetPassword(id, request, actorUserId);
+        return ApiResponse.success("Đặt lại mật khẩu cho người dùng thành công", null);
     }
 }

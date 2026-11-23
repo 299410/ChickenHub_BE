@@ -2,11 +2,13 @@ package com.chickenhub.identity.service;
 
 import com.chickenhub.identity.domain.User;
 import com.chickenhub.identity.dto.AuthResponse;
+import com.chickenhub.identity.dto.ChangePasswordRequest;
 import com.chickenhub.identity.dto.LoginRequest;
 import com.chickenhub.identity.dto.RefreshTokenRequest;
 import com.chickenhub.identity.repository.UserRepository;
 import com.chickenhub.security.JwtTokenProvider;
 import com.chickenhub.shared.exception.BaseException;
+import com.chickenhub.shared.exception.DomainRuleViolationException;
 import com.chickenhub.shared.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -90,5 +92,32 @@ public class AuthService {
                 .storeId(user.getStoreId())
                 .roles(user.getRoleCodes())
                 .build();
+    }
+
+    @Transactional
+    public void changePassword(Long userId, ChangePasswordRequest request) {
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new DomainRuleViolationException("Mật khẩu xác nhận không khớp");
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BaseException(ErrorCode.USER_NOT_FOUND));
+
+        if (!user.isActive()) {
+            throw new BaseException(ErrorCode.FORBIDDEN, "Tài khoản của bạn đang bị tạm khóa");
+        }
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+            throw new BaseException(ErrorCode.INVALID_CREDENTIALS, "Mật khẩu hiện tại không chính xác");
+        }
+
+        if (passwordEncoder.matches(request.getNewPassword(), user.getPasswordHash())) {
+            throw new DomainRuleViolationException("Mật khẩu mới không được trùng với mật khẩu hiện tại");
+        }
+
+        user.changePassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+
+        log.info("User {} (id={}) changed password successfully", user.getEmail(), user.getId());
     }
 }
