@@ -242,7 +242,9 @@ public class StoreOrderServiceImpl implements StoreOrderService {
 
         Specification<StoreOrder> spec = (root, query, cb) -> {
             var predicates = new ArrayList<jakarta.persistence.criteria.Predicate>();
-            predicates.add(cb.equal(root.get("storeId"), storeId));
+            if (storeId != null) {
+                predicates.add(cb.equal(root.get("storeId"), storeId));
+            }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }
