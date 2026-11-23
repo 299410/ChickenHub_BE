@@ -99,8 +99,11 @@ public class DataSeeder implements CommandLineRunner {
 
         User admin = new User("admin@chickenhub.vn", defaultPasswordHash, "Nguyễn Văn Admin", "0901000001", null);
         admin.addRole(adminRole);
-        admin.addRole(managerRole);
         userRepository.save(admin);
+
+        User manager = new User("manager@chickenhub.vn", defaultPasswordHash, "Trần Văn Quản Lý", "0901000005", null);
+        manager.addRole(managerRole);
+        userRepository.save(manager);
 
         User coordinator = new User("coordinator@chickenhub.vn", defaultPasswordHash, "Trần Thị Điều Phối", "0901000002", null);
         coordinator.addRole(coordRole);
@@ -145,6 +148,6 @@ public class DataSeeder implements CommandLineRunner {
         recipe.activate();
         recipeRepository.save(recipe);
 
-        log.info("Master Data Seeder completed successfully! Admin login: admin@chickenhub.vn / Password123!");
+        log.info("Master Data Seeder completed successfully! Accounts: admin@chickenhub.vn, manager@chickenhub.vn, coordinator@chickenhub.vn, kitchen@chickenhub.vn, store@chickenhub.vn (Password: Password123!)");
     }
 }
