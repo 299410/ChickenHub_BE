@@ -73,4 +73,9 @@ public class KitchenService {
                 .orElse(null);
         return KitchenDto.Response.fromEntity(kitchen, warehouseId);
     }
+
+    @Transactional(readOnly = true)
+    public boolean existsWarehouseById(Long warehouseId) {
+        return warehouseId != null && warehouseRepository.existsById(warehouseId);
+    }
 }

@@ -13,6 +13,11 @@ import com.chickenhub.identity.domain.RoleCode;
 import com.chickenhub.identity.domain.User;
 import com.chickenhub.identity.repository.RoleRepository;
 import com.chickenhub.identity.repository.UserRepository;
+import com.chickenhub.inventory.material.domain.MaterialBatch;
+import com.chickenhub.inventory.material.domain.MaterialInventoryMovement;
+import com.chickenhub.inventory.material.domain.MaterialMovementType;
+import com.chickenhub.inventory.material.repository.MaterialBatchRepository;
+import com.chickenhub.inventory.material.repository.MaterialInventoryMovementRepository;
 import com.chickenhub.organization.domain.CentralKitchen;
 import com.chickenhub.organization.domain.FranchiseStore;
 import com.chickenhub.organization.domain.KitchenWarehouse;
@@ -32,6 +37,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * Seeds bootstrap master data on application startup (Roles, Users, Kitchen, Store, Catalog, Recipe).
@@ -54,6 +60,8 @@ public class DataSeeder implements CommandLineRunner {
     private final ProductRepository productRepository;
     private final MaterialRepository materialRepository;
     private final RecipeRepository recipeRepository;
+    private final MaterialBatchRepository materialBatchRepository;
+    private final MaterialInventoryMovementRepository materialMovementRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -178,10 +186,32 @@ public class DataSeeder implements CommandLineRunner {
             recipeRepository.save(recipe);
         }
 
+        // 6. Seed Sample Material Batches in Kitchen Warehouse for Phase 4 Production Testing
+        kitchenWarehouseRepository.findByCentralKitchenId(kitchen.getId()).ifPresent(kitchenWh -> {
+            LocalDate today = LocalDate.now();
+            seedMaterialBatchIfMissing(kitchenWh.getId(), matChickenMeat.getId(), "MAT-CK-001", today, today.plusDays(14), new BigDecimal("500.000"));
+            seedMaterialBatchIfMissing(kitchenWh.getId(), matCrispyFlour.getId(), "MAT-FL-001", today, today.plusDays(90), new BigDecimal("200.000"));
+            seedMaterialBatchIfMissing(kitchenWh.getId(), matCookingOil.getId(), "MAT-OL-001", today, today.plusDays(180), new BigDecimal("150.000"));
+        });
+
         log.info("Master Data Seeder check completed! Accounts: admin@chickenhub.vn, manager@chickenhub.vn, coordinator@chickenhub.vn, kitchen@chickenhub.vn, store@chickenhub.vn (Default password: Password123!)");
     }
 
     private Role getOrCreateRole(RoleCode code, String name, String desc) {
         return roleRepository.findByCode(code).orElseGet(() -> roleRepository.save(new Role(code, name, desc)));
+    }
+
+    private void seedMaterialBatchIfMissing(Long warehouseId, Long materialId, String batchNumber,
+                                            LocalDate receivedDate, LocalDate expiryDate, BigDecimal qty) {
+        if (!materialBatchRepository.existsByKitchenWarehouseIdAndMaterialIdAndBatchNumber(warehouseId, materialId, batchNumber)) {
+            MaterialBatch saved = materialBatchRepository.save(
+                    new MaterialBatch(warehouseId, materialId, batchNumber, receivedDate, expiryDate, qty)
+            );
+            materialMovementRepository.save(new MaterialInventoryMovement(
+                    saved.getId(), MaterialMovementType.RECEIPT, saved.getReceivedQuantity(),
+                    null, 1L, "Bootstrap seed material batch " + batchNumber
+            ));
+            log.info("Seeded MaterialBatch {} (qty={})", batchNumber, qty);
+        }
     }
 }
