@@ -1,6 +1,7 @@
 package com.chickenhub.organization.domain;
 
 import com.chickenhub.shared.auditing.BaseAuditableEntity;
+import com.chickenhub.shared.exception.DomainRuleViolationException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -52,15 +53,50 @@ public class FranchiseStore extends BaseAuditableEntity {
     }
 
     public void updateInfo(String name, String address, String phoneNumber, String email, Double latitude, Double longitude) {
-        if (name != null) this.name = name.trim();
-        if (address != null) this.address = address.trim();
-        if (phoneNumber != null) this.phoneNumber = phoneNumber.trim();
-        if (email != null) this.email = email.trim().toLowerCase();
-        this.latitude = latitude;
-        this.longitude = longitude;
+        if (name != null) {
+            String trimmedName = name.trim();
+            if (trimmedName.isEmpty()) {
+                throw new DomainRuleViolationException("Tên cửa hàng không được để trống");
+            }
+            this.name = trimmedName;
+        }
+        if (address != null) {
+            String trimmedAddress = address.trim();
+            if (trimmedAddress.isEmpty()) {
+                throw new DomainRuleViolationException("Địa chỉ cửa hàng không được để trống");
+            }
+            this.address = trimmedAddress;
+        }
+        if (phoneNumber != null) {
+            String trimmedPhone = phoneNumber.trim();
+            this.phoneNumber = trimmedPhone.isEmpty() ? null : trimmedPhone;
+        }
+        if (email != null) {
+            String trimmedEmail = email.trim().toLowerCase();
+            this.email = trimmedEmail.isEmpty() ? null : trimmedEmail;
+        }
+        if (latitude != null) {
+            if (latitude < -90.0 || latitude > 90.0) {
+                throw new DomainRuleViolationException("Vĩ độ phải nằm trong khoảng [-90, 90]");
+            }
+            this.latitude = latitude;
+        }
+        if (longitude != null) {
+            if (longitude < -180.0 || longitude > 180.0) {
+                throw new DomainRuleViolationException("Kinh độ phải nằm trong khoảng [-180, 180]");
+            }
+            this.longitude = longitude;
+        }
     }
 
     public void updateStatus(String status) {
-        this.status = status;
+        if (status == null || status.trim().isEmpty()) {
+            throw new DomainRuleViolationException("Trạng thái cửa hàng không được để trống");
+        }
+        String normalized = status.trim().toUpperCase();
+        if (!"ACTIVE".equals(normalized) && !"INACTIVE".equals(normalized)) {
+            throw new DomainRuleViolationException("Trạng thái cửa hàng chỉ chấp nhận ACTIVE hoặc INACTIVE");
+        }
+        this.status = normalized;
     }
 }

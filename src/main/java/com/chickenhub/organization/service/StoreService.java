@@ -74,4 +74,30 @@ public class StoreService {
                 .orElse(null);
         return StoreDto.Response.fromEntity(store, warehouseId);
     }
+
+    @Transactional
+    public StoreDto.Response updateStore(Long id, StoreDto.UpdateRequest request) {
+        FranchiseStore store = storeRepository.findById(id)
+                .orElseThrow(() -> new BaseException(ErrorCode.STORE_NOT_FOUND));
+
+        store.updateInfo(
+                request.getName(),
+                request.getAddress(),
+                request.getPhoneNumber(),
+                request.getEmail(),
+                request.getLatitude(),
+                request.getLongitude()
+        );
+        if (request.getStatus() != null) {
+            store.updateStatus(request.getStatus());
+        }
+
+        FranchiseStore savedStore = storeRepository.save(store);
+        Long warehouseId = warehouseRepository.findByStoreId(savedStore.getId())
+                .map(StoreWarehouse::getId)
+                .orElse(null);
+
+        log.info("Updated Franchise Store {} (id={})", savedStore.getStoreCode(), savedStore.getId());
+        return StoreDto.Response.fromEntity(savedStore, warehouseId);
+    }
 }

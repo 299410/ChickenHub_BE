@@ -74,6 +74,31 @@ public class KitchenService {
         return KitchenDto.Response.fromEntity(kitchen, warehouseId);
     }
 
+    @Transactional
+    public KitchenDto.Response updateKitchen(Long id, KitchenDto.UpdateRequest request) {
+        CentralKitchen kitchen = kitchenRepository.findById(id)
+                .orElseThrow(() -> new BaseException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy bếp với ID: " + id));
+
+        kitchen.updateInfo(
+                request.getName(),
+                request.getAddress(),
+                request.getLatitude(),
+                request.getLongitude(),
+                request.getPhoneNumber()
+        );
+        if (request.getStatus() != null) {
+            kitchen.updateStatus(request.getStatus());
+        }
+
+        CentralKitchen savedKitchen = kitchenRepository.save(kitchen);
+        Long warehouseId = warehouseRepository.findByCentralKitchenId(savedKitchen.getId())
+                .map(KitchenWarehouse::getId)
+                .orElse(null);
+
+        log.info("Updated Central Kitchen {} (id={})", savedKitchen.getKitchenCode(), savedKitchen.getId());
+        return KitchenDto.Response.fromEntity(savedKitchen, warehouseId);
+    }
+
     @Transactional(readOnly = true)
     public boolean existsWarehouseById(Long warehouseId) {
         return warehouseId != null && warehouseRepository.existsById(warehouseId);

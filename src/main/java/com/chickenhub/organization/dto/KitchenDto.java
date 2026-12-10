@@ -1,7 +1,11 @@
 package com.chickenhub.organization.dto;
 
 import com.chickenhub.organization.domain.CentralKitchen;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -23,6 +27,27 @@ public class KitchenDto {
         private Double latitude;
         private Double longitude;
         private String phoneNumber;
+    }
+
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class UpdateRequest {
+        @Size(max = 150, message = "Tên bếp tối đa 150 ký tự")
+        private String name;
+        @Size(max = 255, message = "Địa chỉ tối đa 255 ký tự")
+        private String address;
+        @DecimalMin(value = "-90.0", message = "Vĩ độ phải trong khoảng [-90, 90]")
+        @DecimalMax(value = "90.0", message = "Vĩ độ phải trong khoảng [-90, 90]")
+        private Double latitude;
+        @DecimalMin(value = "-180.0", message = "Kinh độ phải trong khoảng [-180, 180]")
+        @DecimalMax(value = "180.0", message = "Kinh độ phải trong khoảng [-180, 180]")
+        private Double longitude;
+        @Size(max = 30, message = "Số điện thoại tối đa 30 ký tự")
+        private String phoneNumber;
+        @Pattern(regexp = "^(ACTIVE|INACTIVE)$", message = "Trạng thái bếp chỉ chấp nhận ACTIVE hoặc INACTIVE")
+        private String status;
     }
 
     @Getter
