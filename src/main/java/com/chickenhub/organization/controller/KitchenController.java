@@ -41,4 +41,14 @@ public class KitchenController {
     public ApiResponse<KitchenDto.Response> getKitchenById(@PathVariable Long id) {
         return ApiResponse.success(kitchenService.getKitchenById(id));
     }
+
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Cập nhật thông tin Bếp trung tâm (Admin only)")
+    public ApiResponse<KitchenDto.Response> updateKitchen(
+            @PathVariable Long id,
+            @Valid @RequestBody KitchenDto.UpdateRequest request) {
+        KitchenDto.Response response = kitchenService.updateKitchen(id, request);
+        return ApiResponse.success("Cập nhật bếp trung tâm thành công", response);
+    }
 }

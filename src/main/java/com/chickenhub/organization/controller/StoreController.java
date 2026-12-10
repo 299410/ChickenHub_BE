@@ -41,4 +41,14 @@ public class StoreController {
     public ApiResponse<StoreDto.Response> getStoreById(@PathVariable Long id) {
         return ApiResponse.success(storeService.getStoreById(id));
     }
+
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @Operation(summary = "Cập nhật thông tin Cửa hàng Franchise (Admin / Manager only)")
+    public ApiResponse<StoreDto.Response> updateStore(
+            @PathVariable Long id,
+            @Valid @RequestBody StoreDto.UpdateRequest request) {
+        StoreDto.Response response = storeService.updateStore(id, request);
+        return ApiResponse.success("Cập nhật cửa hàng thành công", response);
+    }
 }
