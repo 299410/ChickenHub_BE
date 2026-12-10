@@ -9,10 +9,12 @@ import com.chickenhub.ordering.domain.StoreOrderItem;
 import com.chickenhub.ordering.domain.StoreOrderStatus;
 import com.chickenhub.ordering.domain.StoreOrderStatusHistory;
 import com.chickenhub.ordering.dto.request.*;
+import com.chickenhub.ordering.dto.response.AllocatableOrderItemDto;
 import com.chickenhub.ordering.dto.response.ConfirmedDemandResponse;
 import com.chickenhub.ordering.dto.response.StoreOrderItemResponse;
 import com.chickenhub.ordering.dto.response.StoreOrderResponse;
 import com.chickenhub.ordering.dto.response.StoreOrderStatusHistoryResponse;
+import com.chickenhub.ordering.repository.StoreOrderItemRepository;
 import com.chickenhub.ordering.repository.StoreOrderRepository;
 import com.chickenhub.ordering.repository.StoreOrderStatusHistoryRepository;
 import com.chickenhub.organization.domain.FranchiseStore;
@@ -46,6 +48,7 @@ import java.util.stream.Collectors;
 public class StoreOrderServiceImpl implements StoreOrderService {
 
     private final StoreOrderRepository orderRepository;
+    private final StoreOrderItemRepository orderItemRepository;
     private final StoreOrderStatusHistoryRepository statusHistoryRepository;
     private final FranchiseStoreRepository storeRepository;
     private final ProductRepository productRepository;
@@ -242,7 +245,9 @@ public class StoreOrderServiceImpl implements StoreOrderService {
 
         Specification<StoreOrder> spec = (root, query, cb) -> {
             var predicates = new ArrayList<jakarta.persistence.criteria.Predicate>();
-            predicates.add(cb.equal(root.get("storeId"), storeId));
+            if (storeId != null) {
+                predicates.add(cb.equal(root.get("storeId"), storeId));
+            }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }
@@ -317,6 +322,29 @@ public class StoreOrderServiceImpl implements StoreOrderService {
         }
 
         return result;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AllocatableOrderItemDto getAllocatableOrderItem(Long storeOrderItemId) {
+        StoreOrderItem item = orderItemRepository.findById(storeOrderItemId)
+                .orElseThrow(() -> new ResourceNotFoundException("StoreOrderItem", storeOrderItemId));
+        StoreOrder order = item.getOrder();
+        if (order.getStatus() != StoreOrderStatus.APPROVED && order.getStatus() != StoreOrderStatus.FULFILLING) {
+            throw new DomainRuleViolationException(
+                    "Chỉ được phân bổ sản xuất cho dòng đơn hàng ở trạng thái APPROVED hoặc FULFILLING (hiện tại: " + order.getStatus() + ")"
+            );
+        }
+        return AllocatableOrderItemDto.builder()
+                .orderId(order.getId())
+                .orderNumber(order.getOrderNumber())
+                .storeOrderItemId(item.getId())
+                .storeId(order.getStoreId())
+                .productId(item.getProductId())
+                .approvedQuantity(item.getApprovedQuantity() != null ? item.getApprovedQuantity() : BigDecimal.ZERO)
+                .requestedDeliveryDate(order.getRequestedDeliveryDate())
+                .orderStatus(order.getStatus())
+                .build();
     }
 
     private void checkAndApplyCutoffPolicy(StoreOrder order, LocalDate requestedDeliveryDate) {

@@ -2,6 +2,7 @@ package com.chickenhub.ordering.service;
 
 import com.chickenhub.ordering.domain.StoreOrderStatus;
 import com.chickenhub.ordering.dto.request.*;
+import com.chickenhub.ordering.dto.response.AllocatableOrderItemDto;
 import com.chickenhub.ordering.dto.response.ConfirmedDemandResponse;
 import com.chickenhub.ordering.dto.response.StoreOrderResponse;
 import com.chickenhub.shared.pagination.PageRequestDto;
@@ -71,4 +72,9 @@ public interface StoreOrderService {
      * Demand Read Model: aggregates confirmed demand for Phase 4 (BR-DEM-01, BR-DEM-02).
      */
     List<ConfirmedDemandResponse> getConfirmedDemand(LocalDate deliveryDate, Long productId);
+
+    /**
+     * Cross-module Query: returns an order item if its parent order is APPROVED or FULFILLING (BR-DEM-01).
+     */
+    AllocatableOrderItemDto getAllocatableOrderItem(Long storeOrderItemId);
 }

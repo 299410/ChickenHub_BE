@@ -25,8 +25,8 @@ public class UserController {
     private final UserService userService;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @Operation(summary = "Tạo mới tài khoản người dùng (Admin / Manager only)")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Tạo mới tài khoản người dùng (Admin only)")
     public ApiResponse<UserResponse> createUser(@Valid @RequestBody UserCreateRequest request) {
         UserResponse response = userService.createUser(request);
         return ApiResponse.success("Tạo tài khoản thành công", response);
@@ -49,16 +49,16 @@ public class UserController {
     }
 
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @Operation(summary = "Kích hoạt hoặc khóa tài khoản")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Kích hoạt hoặc khóa tài khoản (Admin only)")
     public ApiResponse<UserResponse> updateStatus(@PathVariable Long id, @RequestParam UserStatus status) {
         UserResponse response = userService.updateStatus(id, status);
         return ApiResponse.success("Cập nhật trạng thái thành công", response);
     }
 
     @PostMapping("/{id}/reset-password")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    @Operation(summary = "Quản trị viên đặt lại mật khẩu cho người dùng")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Quản trị viên đặt lại mật khẩu cho người dùng (Admin only)")
     public ApiResponse<Void> resetPassword(@PathVariable Long id, @Valid @RequestBody AdminResetPasswordRequest request) {
         Long actorUserId = CurrentUser.getUserId();
         userService.resetPassword(id, request, actorUserId);

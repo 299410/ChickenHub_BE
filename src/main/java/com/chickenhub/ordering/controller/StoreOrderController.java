@@ -60,10 +60,6 @@ public class StoreOrderController {
             effectiveStoreId = CurrentUser.getStoreId().orElse(null);
         }
 
-        if (effectiveStoreId == null) {
-            throw new DomainRuleViolationException("Vui lòng chỉ định storeId cần tra cứu");
-        }
-
         PageResponse<StoreOrderResponse> response = orderService.getStoreOrders(effectiveStoreId, status, deliveryDate, pageRequest);
         return ApiResponse.success(response);
     }

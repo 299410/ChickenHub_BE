@@ -93,6 +93,12 @@ public class RecipeService {
     }
 
     @Transactional(readOnly = true)
+    public Optional<RecipeDto.Response> findActiveRecipe(Long productId) {
+        return recipeRepository.findByProductIdAndStatus(productId, RecipeStatus.ACTIVE)
+                .map(RecipeDto.Response::fromEntity);
+    }
+
+    @Transactional(readOnly = true)
     public List<RecipeDto.Response> getRecipeHistory(Long productId) {
         return recipeRepository.findByProductIdOrderByVersionNumberDesc(productId).stream()
                 .map(RecipeDto.Response::fromEntity)
