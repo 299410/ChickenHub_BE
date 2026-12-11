@@ -1,9 +1,12 @@
 package com.chickenhub.identity.controller;
 
+import com.chickenhub.identity.domain.RoleCode;
 import com.chickenhub.identity.domain.UserStatus;
 import com.chickenhub.identity.dto.AdminResetPasswordRequest;
+import com.chickenhub.identity.dto.AssignRoleRequest;
 import com.chickenhub.identity.dto.UserCreateRequest;
 import com.chickenhub.identity.dto.UserResponse;
+import com.chickenhub.identity.dto.UserUpdateRequest;
 import com.chickenhub.identity.service.UserService;
 import com.chickenhub.security.CurrentUser;
 import com.chickenhub.shared.dto.ApiResponse;
@@ -63,5 +66,29 @@ public class UserController {
         Long actorUserId = CurrentUser.getUserId();
         userService.resetPassword(id, request, actorUserId);
         return ApiResponse.success("Đặt lại mật khẩu cho người dùng thành công", null);
+    }
+
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Cập nhật thông tin hồ sơ người dùng (Admin only, FR-IAM-003)")
+    public ApiResponse<UserResponse> updateUser(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request) {
+        UserResponse response = userService.updateUser(id, request);
+        return ApiResponse.success("Cập nhật người dùng thành công", response);
+    }
+
+    @PostMapping("/{id}/roles")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Gán thêm vai trò cho người dùng (Admin only, FR-IAM-004)")
+    public ApiResponse<UserResponse> assignRole(@PathVariable Long id, @Valid @RequestBody AssignRoleRequest request) {
+        UserResponse response = userService.assignRole(id, request.getRoleCode());
+        return ApiResponse.success("Gán vai trò thành công", response);
+    }
+
+    @DeleteMapping("/{id}/roles/{roleCode}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Gỡ vai trò khỏi người dùng (Admin only, FR-IAM-004)")
+    public ApiResponse<UserResponse> removeRole(@PathVariable Long id, @PathVariable RoleCode roleCode) {
+        UserResponse response = userService.removeRole(id, roleCode);
+        return ApiResponse.success("Gỡ vai trò thành công", response);
     }
 }
