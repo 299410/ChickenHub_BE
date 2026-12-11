@@ -103,6 +103,13 @@ public class FinishedGoodsInventoryService implements FinishedGoodsInventoryPort
     }
 
     @Transactional(readOnly = true)
+    public FinishedGoodsBatchResponse getBatchById(Long batchId) {
+        FinishedGoodsBatch batch = batchRepository.findById(batchId)
+                .orElseThrow(() -> new BaseException(ErrorCode.FG_BATCH_NOT_FOUND));
+        return FinishedGoodsBatchResponse.fromEntity(batch);
+    }
+
+    @Transactional(readOnly = true)
     public List<FinishedGoodsMovementResponse> listBatchMovements(Long batchId) {
         if (!batchRepository.existsById(batchId)) {
             throw new BaseException(ErrorCode.FG_BATCH_NOT_FOUND);

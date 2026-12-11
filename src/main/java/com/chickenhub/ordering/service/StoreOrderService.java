@@ -94,4 +94,10 @@ public interface StoreOrderService {
      * Idempotent if the order is already in FULFILLING state.
      */
     void markOrderFulfillingIfApproved(Long orderId, Long actorUserId, String actorEmail);
+
+    /**
+     * Cross-module Command: transitions a FULFILLING order to COMPLETED once all items satisfy
+     * SUM(Accepted) + SUM(SettledShortfall) >= Approved and no blocking discrepancy remains (INV-FUL-03).
+     */
+    void markOrderCompletedIfFulfilling(Long orderId, Long actorUserId, String actorEmail, String reason);
 }
