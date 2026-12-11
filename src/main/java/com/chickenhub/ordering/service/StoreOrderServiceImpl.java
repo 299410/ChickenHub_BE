@@ -19,7 +19,9 @@ import com.chickenhub.ordering.repository.StoreOrderRepository;
 import com.chickenhub.ordering.repository.StoreOrderStatusHistoryRepository;
 import com.chickenhub.organization.domain.FranchiseStore;
 import com.chickenhub.organization.repository.FranchiseStoreRepository;
+import com.chickenhub.shared.exception.BaseException;
 import com.chickenhub.shared.exception.DomainRuleViolationException;
+import com.chickenhub.shared.exception.ErrorCode;
 import com.chickenhub.shared.exception.ResourceNotFoundException;
 import com.chickenhub.shared.pagination.PageRequestDto;
 import com.chickenhub.shared.pagination.PageResponse;
@@ -68,12 +70,10 @@ public class StoreOrderServiceImpl implements StoreOrderService {
         String orderNumber = generateOrderNumber();
         StoreOrder order = new StoreOrder(orderNumber, store.getId(), request.getRequestedDeliveryDate(), request.getNote());
 
-        // Check Cut-off time policy (BR-ORD-11)
-        checkAndApplyCutoffPolicy(order, request.getRequestedDeliveryDate());
-
-        // Validate and populate items
+        // Validate and populate items (BR-CAT-01: Product must be ACTIVE and orderable)
         for (CreateOrderItemRequest itemReq : request.getItems()) {
             Product product = getProductOrThrow(itemReq.getProductId());
+            validateOrderableProduct(product);
             getUomOrThrow(itemReq.getUomId());
             order.addItem(product.getId(), itemReq.getUomId(), itemReq.getRequestedQuantity());
         }
@@ -93,11 +93,23 @@ public class StoreOrderServiceImpl implements StoreOrderService {
         StoreOrder order = getOrderOrThrow(orderId);
         assertStoreOwnership(order, authenticatedStoreId);
 
+        // BR-CAT-01: Re-validate all products are still ACTIVE and orderable at submit time
+        for (StoreOrderItem item : order.getItems()) {
+            Product product = getProductOrThrow(item.getProductId());
+            validateOrderableProduct(product);
+        }
+
+        // OBR-02 / BR-ORD-11: Evaluate cut-off at submit time; late order moves to next delivery cycle unless Coordinator overrode
+        String cutoffShiftNote = applyCutoffAtSubmissionIfLate(order);
+
         StoreOrderStatus previousStatus = order.getStatus();
         order.submit();
 
         StoreOrder saved = orderRepository.save(order);
-        recordStatusHistory(saved.getId(), previousStatus, StoreOrderStatus.SUBMITTED, userId, userEmail, "Cửa hàng gửi đơn đặt hàng lên Bếp trung tâm");
+        String historyReason = cutoffShiftNote != null
+                ? "Cửa hàng gửi đơn đặt hàng lên Bếp trung tâm (" + cutoffShiftNote + ")"
+                : "Cửa hàng gửi đơn đặt hàng lên Bếp trung tâm";
+        recordStatusHistory(saved.getId(), previousStatus, StoreOrderStatus.SUBMITTED, userId, userEmail, historyReason);
 
         log.info("StoreOrder submitted with id={} orderNumber={} by user={}", saved.getId(), saved.getOrderNumber(), userEmail);
         return mapToResponse(saved);
@@ -115,16 +127,39 @@ public class StoreOrderServiceImpl implements StoreOrderService {
 
         for (CreateOrderItemRequest itemReq : request.getItems()) {
             Product product = getProductOrThrow(itemReq.getProductId());
+            validateOrderableProduct(product);
             getUomOrThrow(itemReq.getUomId());
             order.addItem(product.getId(), itemReq.getUomId(), itemReq.getRequestedQuantity());
         }
-
-        checkAndApplyCutoffPolicy(order, request.getRequestedDeliveryDate());
 
         StoreOrder saved = orderRepository.save(order);
         recordStatusHistory(saved.getId(), saved.getStatus(), saved.getStatus(), userId, userEmail, "Cửa hàng cập nhật nội dung đơn hàng");
 
         log.info("StoreOrder updated with id={} orderNumber={} by user={}", saved.getId(), saved.getOrderNumber(), userEmail);
+        return mapToResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public StoreOrderResponse overrideCutoff(Long orderId, OverrideCutoffRequest request, Long coordinatorUserId, String coordinatorEmail) {
+        StoreOrder order = getOrderOrThrow(orderId);
+        LocalDate previousDate = order.getRequestedDeliveryDate();
+
+        order.applyCutoffOverride(request.getRequestedDeliveryDate(), request.getReason());
+        StoreOrder saved = orderRepository.save(order);
+
+        recordStatusHistory(
+                saved.getId(),
+                saved.getStatus(),
+                saved.getStatus(),
+                coordinatorUserId,
+                coordinatorEmail,
+                String.format("Ghi đè giờ chốt đơn (Cut-off Override): %s -> %s. Lý do: %s",
+                        previousDate, saved.getRequestedDeliveryDate(), request.getReason().trim())
+        );
+
+        log.info("StoreOrder cutoff overridden id={} orderNumber={} newDeliveryDate={} by={}",
+                saved.getId(), saved.getOrderNumber(), saved.getRequestedDeliveryDate(), coordinatorEmail);
         return mapToResponse(saved);
     }
 
@@ -181,12 +216,16 @@ public class StoreOrderServiceImpl implements StoreOrderService {
             }
         }
 
-        // 3. Approve and snapshot prices (BR-ORD-09, BR-ORD-10)
-        order.approve(coordinatorUserId, coordinatorEmail, approvedQuantities, catalogPrices);
+        // 3. Approve and snapshot prices (BR-ORD-08, BR-ORD-09, BR-ORD-10)
+        String agreementNote = request != null ? request.getAdjustmentAgreementNote() : null;
+        order.approve(coordinatorUserId, coordinatorEmail, approvedQuantities, catalogPrices, agreementNote);
         StoreOrder saved = orderRepository.save(order);
 
+        String approveHistoryReason = (agreementNote != null && !agreementNote.trim().isEmpty())
+                ? "Đơn hàng được phê duyệt, chốt số lượng cam kết và đóng băng đơn giá snapshot. Thỏa thuận điều chỉnh: " + agreementNote.trim()
+                : "Đơn hàng được phê duyệt, chốt số lượng cam kết và đóng băng đơn giá snapshot";
         recordStatusHistory(saved.getId(), previousStatus, StoreOrderStatus.APPROVED, coordinatorUserId, coordinatorEmail,
-                "Đơn hàng được phê duyệt, chốt số lượng cam kết và đóng băng đơn giá snapshot");
+                approveHistoryReason);
 
         log.info("StoreOrder approved with id={} orderNumber={} totalAmount={} by coordinator={}",
                 saved.getId(), saved.getOrderNumber(), saved.getTotalAmount(), coordinatorEmail);
@@ -347,17 +386,36 @@ public class StoreOrderServiceImpl implements StoreOrderService {
                 .build();
     }
 
-    private void checkAndApplyCutoffPolicy(StoreOrder order, LocalDate requestedDeliveryDate) {
+    private void validateOrderableProduct(Product product) {
+        if (!"ACTIVE".equalsIgnoreCase(product.getStatus()) || !product.isOrderable()) {
+            throw new BaseException(
+                    ErrorCode.ORDER_PRODUCT_NOT_ORDERABLE,
+                    String.format("Sản phẩm '%s' (%s) không ở trạng thái ACTIVE hoặc không được phép đặt hàng",
+                            product.getName(), product.getProductCode())
+            );
+        }
+    }
+
+    private String applyCutoffAtSubmissionIfLate(StoreOrder order) {
+        if (order.isCutoffOverridden()) {
+            return null;
+        }
         try {
             LocalTime cutoff = LocalTime.parse(cutoffTimeString);
             LocalDate tomorrow = LocalDate.now().plusDays(1);
-            if (requestedDeliveryDate.equals(tomorrow) && LocalTime.now().isAfter(cutoff)) {
-                log.warn("Order requested for tomorrow but placed after cut-off time ({}). Flagging cut-off policy.", cutoffTimeString);
-                order.applyCutoffOverride("Đặt hàng sau giờ cut-off (" + cutoffTimeString + ") cho ngày mai");
+            if (!order.getRequestedDeliveryDate().isAfter(tomorrow) && LocalTime.now().isAfter(cutoff)) {
+                LocalDate previousDate = order.getRequestedDeliveryDate();
+                LocalDate nextCycleDate = LocalDate.now().plusDays(2);
+                order.shiftDeliveryDateForCutoff(nextCycleDate);
+                log.warn("Order {} submitted after cut-off ({}). Shifted delivery date {} -> {}",
+                        order.getOrderNumber(), cutoffTimeString, previousDate, nextCycleDate);
+                return String.format("Gửi sau giờ chốt đơn %s — tự động chuyển ngày giao %s -> %s",
+                        cutoffTimeString, previousDate, nextCycleDate);
             }
         } catch (Exception e) {
             log.debug("Cutoff time parse error: {}", e.getMessage());
         }
+        return null;
     }
 
     private StoreOrder getOrderOrThrow(Long orderId) {

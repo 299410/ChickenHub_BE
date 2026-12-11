@@ -51,6 +51,7 @@ public enum ErrorCode {
     INVOICE_ALREADY_ISSUED(HttpStatus.CONFLICT, "INVOICE_ALREADY_ISSUED", "Hóa đơn đã phát hành và đóng băng, không thể chỉnh sửa"),
 
     // 422 Unprocessable Entity - Supply Chain Domain Invariants
+    ORDER_PRODUCT_NOT_ORDERABLE(HttpStatus.UNPROCESSABLE_ENTITY, "ORDER_PRODUCT_NOT_ORDERABLE", "Sản phẩm không ở trạng thái ACTIVE hoặc không được phép đặt hàng"),
     MATERIAL_INSUFFICIENT_AVAILABLE(HttpStatus.UNPROCESSABLE_ENTITY, "MATERIAL_INSUFFICIENT_AVAILABLE", "Nguyên liệu khả dụng trong kho không đủ để phong tỏa sản xuất"),
     PRODUCTION_CAPACITY_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "PRODUCTION_CAPACITY_EXCEEDED", "Tổng sản lượng trong ngày vượt quá trần công suất tối đa của Bếp"),
     RECIPE_NOT_ACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "RECIPE_NOT_ACTIVE", "Không tìm thấy công thức sản xuất ACTIVE cho sản phẩm này"),

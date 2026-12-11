@@ -20,4 +20,10 @@ public class ApproveOrderRequest {
      */
     @Valid
     private List<ApproveOrderItemRequest> items;
+
+    /**
+     * Required by BR-ORD-08 when any item has approvedQuantity < requestedQuantity
+     * and the order has not gone through an explicit REVISION_REQUESTED cycle.
+     */
+    private String adjustmentAgreementNote;
 }

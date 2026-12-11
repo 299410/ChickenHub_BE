@@ -119,6 +119,16 @@ public class StoreOrderController {
         return ApiResponse.success(response);
     }
 
+    @PostMapping("/{id}/override-cutoff")
+    @PreAuthorize("hasAnyRole('COORDINATOR', 'MANAGER', 'ADMIN')")
+    @Operation(summary = "Điều phối viên/Quản lý ghi đè giờ chốt đơn (cut-off override) kèm lý do kiểm toán (OBR-02)")
+    public ApiResponse<StoreOrderResponse> overrideCutoff(
+            @PathVariable Long id,
+            @Valid @RequestBody OverrideCutoffRequest request) {
+        StoreOrderResponse response = orderService.overrideCutoff(id, request, CurrentUser.getUserId(), CurrentUser.getEmail());
+        return ApiResponse.success("Đã ghi đè giờ chốt đơn thành công", response);
+    }
+
     @PostMapping("/{id}/start-review")
     @PreAuthorize("hasAnyRole('COORDINATOR', 'MANAGER', 'ADMIN')")
     @Operation(summary = "Điều phối viên tiếp nhận rà soát và khóa quyền sửa đổi của Cửa hàng (SUBMITTED -> UNDER_REVIEW)")

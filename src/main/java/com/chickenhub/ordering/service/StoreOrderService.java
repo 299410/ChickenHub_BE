@@ -29,6 +29,11 @@ public interface StoreOrderService {
     StoreOrderResponse updateOrder(Long orderId, UpdateStoreOrderRequest request, Long authenticatedStoreId, Long userId, String userEmail);
 
     /**
+     * Coordinator/Manager overrides order cut-off policy with mandatory audit reason (OBR-02, BR-ORD-11).
+     */
+    StoreOrderResponse overrideCutoff(Long orderId, OverrideCutoffRequest request, Long coordinatorUserId, String coordinatorEmail);
+
+    /**
      * Coordinator locks the order and starts review (BR-ORD-06).
      */
     StoreOrderResponse startReview(Long orderId, Long coordinatorUserId, String coordinatorEmail);
