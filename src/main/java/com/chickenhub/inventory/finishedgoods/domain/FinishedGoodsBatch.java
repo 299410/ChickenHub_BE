@@ -1,7 +1,9 @@
 package com.chickenhub.inventory.finishedgoods.domain;
 
 import com.chickenhub.shared.auditing.BaseAuditableEntity;
+import com.chickenhub.shared.exception.BaseException;
 import com.chickenhub.shared.exception.DomainRuleViolationException;
+import com.chickenhub.shared.exception.ErrorCode;
 import com.chickenhub.shared.util.MoneyUtils;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -87,6 +89,14 @@ public class FinishedGoodsBatch extends BaseAuditableEntity {
     }
 
     /**
+     * Checks whether the batch has already expired as of the given date.
+     */
+    public boolean isExpired(LocalDate asOfDate) {
+        LocalDate ref = asOfDate != null ? asOfDate : LocalDate.now();
+        return this.expiryDate.isBefore(ref);
+    }
+
+    /**
      * Checks MRSL eligibility: expiry_date - delivery_date >= mrslDays (OBR-05, BR-FGI-03).
      */
     public boolean isEligibleForDelivery(LocalDate plannedDeliveryDate, int mrslDays) {
@@ -95,5 +105,82 @@ public class FinishedGoodsBatch extends BaseAuditableEntity {
         }
         long remainingDays = ChronoUnit.DAYS.between(plannedDeliveryDate, this.expiryDate);
         return remainingDays >= mrslDays;
+    }
+
+    /**
+     * Reserves finished goods for a StoreOrderItem / Shipment without decreasing on_hand_quantity (BR-FGI-03).
+     * Hard-blocks expired batches and batches violating MRSL (FR-FGI-004, FR-FGI-006).
+     */
+    public void reserve(BigDecimal quantity, LocalDate plannedDeliveryDate, int mrslDays) {
+        if (MoneyUtils.isZeroOrNegative(quantity)) {
+            throw new DomainRuleViolationException("Số lượng phong tỏa thành phẩm phải lớn hơn 0");
+        }
+        if (isExpired(LocalDate.now())) {
+            throw new BaseException(ErrorCode.BATCH_EXPIRED,
+                    "Lô thành phẩm " + this.batchNumber + " đã hết hạn (" + this.expiryDate + "), không được phép xuất kho");
+        }
+        if (!isEligibleForDelivery(plannedDeliveryDate, mrslDays)) {
+            throw new BaseException(ErrorCode.MRSL_VIOLATION_EXPIRY_TOO_SHORT,
+                    String.format("Lô thành phẩm %s (HSD %s) vi phạm MRSL (%d ngày) cho ngày giao %s",
+                            this.batchNumber, this.expiryDate, mrslDays, plannedDeliveryDate));
+        }
+        BigDecimal normalized = MoneyUtils.roundQuantity(quantity);
+        if (getAvailableQuantity().compareTo(normalized) < 0) {
+            throw new BaseException(ErrorCode.FG_INSUFFICIENT_AVAILABLE,
+                    "Lô thành phẩm " + this.batchNumber + " chỉ còn khả dụng " + getAvailableQuantity() + ", không đủ " + normalized);
+        }
+        this.reservedQuantity = MoneyUtils.roundQuantity(this.reservedQuantity.add(normalized));
+        assertStockInvariants();
+    }
+
+    /**
+     * Releases a previously reserved quantity back to available pool (BR-FGI-02).
+     */
+    public void releaseReserved(BigDecimal quantity) {
+        if (MoneyUtils.isZeroOrNegative(quantity)) {
+            throw new DomainRuleViolationException("Số lượng giải phóng phải lớn hơn 0");
+        }
+        BigDecimal normalized = MoneyUtils.roundQuantity(quantity);
+        if (this.reservedQuantity.compareTo(normalized) < 0) {
+            throw new BaseException(ErrorCode.INVENTORY_NEGATIVE_STOCK,
+                    "Không thể giải phóng quá số lượng đang phong tỏa trên lô thành phẩm " + this.batchNumber);
+        }
+        this.reservedQuantity = MoneyUtils.roundQuantity(this.reservedQuantity.subtract(normalized));
+        assertStockInvariants();
+    }
+
+    /**
+     * Atomic outbound deduction at Shipment Dispatch (BR-FGI-07, FR-SHP-005, FR-SHP-006).
+     * Re-validates expiry and MRSL immediately before physical stock deduction.
+     */
+    public void dispatchReserved(BigDecimal quantity, LocalDate plannedDeliveryDate, int mrslDays) {
+        if (MoneyUtils.isZeroOrNegative(quantity)) {
+            throw new DomainRuleViolationException("Số lượng xuất kho thành phẩm phải lớn hơn 0");
+        }
+        if (isExpired(LocalDate.now())) {
+            throw new BaseException(ErrorCode.BATCH_EXPIRED,
+                    "Lô thành phẩm " + this.batchNumber + " đã hết hạn (" + this.expiryDate + "), chặn xuất kho");
+        }
+        if (!isEligibleForDelivery(plannedDeliveryDate, mrslDays)) {
+            throw new BaseException(ErrorCode.MRSL_VIOLATION_EXPIRY_TOO_SHORT,
+                    String.format("Lô thành phẩm %s (HSD %s) không còn đạt MRSL (%d ngày) tại ngày giao %s",
+                            this.batchNumber, this.expiryDate, mrslDays, plannedDeliveryDate));
+        }
+        BigDecimal normalized = MoneyUtils.roundQuantity(quantity);
+        if (this.reservedQuantity.compareTo(normalized) < 0 || this.onHandQuantity.compareTo(normalized) < 0) {
+            throw new BaseException(ErrorCode.INVENTORY_NEGATIVE_STOCK,
+                    "Lô thành phẩm " + this.batchNumber + " không đủ tồn kho/phong tỏa để xuất " + normalized);
+        }
+        this.reservedQuantity = MoneyUtils.roundQuantity(this.reservedQuantity.subtract(normalized));
+        this.onHandQuantity = MoneyUtils.roundQuantity(this.onHandQuantity.subtract(normalized));
+        assertStockInvariants();
+    }
+
+    private void assertStockInvariants() {
+        if (this.onHandQuantity.compareTo(BigDecimal.ZERO) < 0
+                || this.reservedQuantity.compareTo(BigDecimal.ZERO) < 0
+                || this.reservedQuantity.compareTo(this.onHandQuantity) > 0) {
+            throw new BaseException(ErrorCode.INVENTORY_NEGATIVE_STOCK);
+        }
     }
 }
