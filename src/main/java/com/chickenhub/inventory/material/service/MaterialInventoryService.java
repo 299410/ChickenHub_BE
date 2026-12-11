@@ -212,4 +212,102 @@ public class MaterialInventoryService implements MaterialInventoryPort {
         }
         return !requirements.isEmpty();
     }
+
+    @Override
+    @Transactional
+    public void reconcileMaterialVarianceForPlan(
+            Long productionPlanId,
+            Long kitchenWarehouseId,
+            Map<Long, BigDecimal> actualConsumptionByMaterialId,
+            Long performedByUserId) {
+        if (actualConsumptionByMaterialId == null || actualConsumptionByMaterialId.isEmpty()) {
+            return;
+        }
+
+        List<MaterialReservation> consumedReservations = reservationRepository.findByProductionPlanIdAndStatus(
+                productionPlanId, ReservationStatus.CONSUMED);
+
+        Map<Long, BigDecimal> issuedByMaterial = new HashMap<>();
+        Map<Long, List<Long>> issuedBatchIdsByMaterial = new HashMap<>();
+        for (MaterialReservation r : consumedReservations) {
+            issuedByMaterial.merge(r.getMaterialId(), r.getReservedQuantity(), BigDecimal::add);
+            issuedBatchIdsByMaterial.computeIfAbsent(r.getMaterialId(), k -> new ArrayList<>())
+                    .add(r.getMaterialBatchId());
+        }
+
+        LocalDate today = LocalDate.now();
+        for (Map.Entry<Long, BigDecimal> entry : actualConsumptionByMaterialId.entrySet()) {
+            Long materialId = entry.getKey();
+            BigDecimal actualQty = MoneyUtils.roundQuantity(entry.getValue());
+            BigDecimal issuedQty = MoneyUtils.roundQuantity(issuedByMaterial.getOrDefault(materialId, MoneyUtils.ZERO_QUANTITY));
+            BigDecimal variance = MoneyUtils.roundQuantity(actualQty.subtract(issuedQty));
+
+            if (variance.compareTo(BigDecimal.ZERO) == 0) {
+                continue;
+            }
+
+            if (variance.compareTo(BigDecimal.ZERO) < 0) {
+                // Used LESS than issued -> return unused quantity to physical stock
+                BigDecimal returnQty = variance.abs();
+                List<Long> issuedBatchIds = issuedBatchIdsByMaterial.get(materialId);
+                if (issuedBatchIds == null || issuedBatchIds.isEmpty()) {
+                    continue;
+                }
+                Long targetBatchId = issuedBatchIds.get(issuedBatchIds.size() - 1);
+                MaterialBatch batch = batchRepository.findByIdForUpdate(targetBatchId)
+                        .orElseThrow(() -> new BaseException(ErrorCode.MATERIAL_BATCH_NOT_FOUND));
+
+                batch.returnUnused(returnQty);
+                batchRepository.save(batch);
+
+                movementRepository.save(new MaterialInventoryMovement(
+                        batch.getId(),
+                        MaterialMovementType.RETURN,
+                        returnQty,
+                        productionPlanId,
+                        performedByUserId,
+                        String.format("Hoàn trả nguyên liệu thừa sau đối soát hoàn tất kế hoạch #%d (xuất=%s, thực tế=%s)",
+                                productionPlanId, issuedQty, actualQty)
+                ));
+                log.info("Returned unused material {} qty={} to batch {} for Plan {}",
+                        materialId, returnQty, batch.getBatchNumber(), productionPlanId);
+            } else {
+                // Used MORE than issued -> deduct extra variance via FEFO
+                BigDecimal remainingExtra = variance;
+                List<MaterialBatch> eligibleBatches = batchRepository.findEligibleBatchesForUpdate(
+                        kitchenWarehouseId, materialId, today);
+
+                for (MaterialBatch batch : eligibleBatches) {
+                    if (remainingExtra.compareTo(BigDecimal.ZERO) <= 0) {
+                        break;
+                    }
+                    BigDecimal available = batch.getAvailableQuantity();
+                    if (available.compareTo(BigDecimal.ZERO) <= 0) {
+                        continue;
+                    }
+                    BigDecimal toDeduct = available.min(remainingExtra);
+                    batch.deductUnreserved(toDeduct, today);
+                    batchRepository.save(batch);
+
+                    movementRepository.save(new MaterialInventoryMovement(
+                            batch.getId(),
+                            MaterialMovementType.ADJUSTMENT_OUT,
+                            toDeduct,
+                            productionPlanId,
+                            performedByUserId,
+                            String.format("Xuất bổ sung chênh lệch tiêu hao thực tế kế hoạch #%d (xuất=%s, thực tế=%s)",
+                                    productionPlanId, issuedQty, actualQty)
+                    ));
+                    remainingExtra = MoneyUtils.roundQuantity(remainingExtra.subtract(toDeduct));
+                }
+
+                if (remainingExtra.compareTo(BigDecimal.ZERO) > 0) {
+                    throw new BaseException(ErrorCode.MATERIAL_INSUFFICIENT_AVAILABLE,
+                            "Không đủ nguyên liệu khả dụng (materialId=" + materialId + ") để bù phần tiêu hao vượt định mức (" + remainingExtra + ")");
+                }
+                log.info("Deducted extra variance material {} qty={} for Plan {}",
+                        materialId, variance, productionPlanId);
+            }
+        }
+    }
 }

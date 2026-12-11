@@ -3,6 +3,7 @@ package com.chickenhub.production.service.port;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Hexagonal port isolating the production module from inventory.material internals.
@@ -41,4 +42,16 @@ public interface MaterialInventoryPort {
      * Checks whether all material requirements of the plan currently have ACTIVE reservations covering 100%.
      */
     boolean hasCompleteActiveReservations(Long productionPlanId, List<MaterialDemandLine> requirements);
+
+    /**
+     * Reconciles actual material consumption vs issued quantity at Complete Production (OBR-07, BR-MAT-09):
+     * - actual < issued: returns unused material to batch on_hand + records RETURN movement.
+     * - actual > issued: deducts additional available stock (FEFO) + records ADJUSTMENT_OUT movement.
+     */
+    void reconcileMaterialVarianceForPlan(
+            Long productionPlanId,
+            Long kitchenWarehouseId,
+            Map<Long, BigDecimal> actualConsumptionByMaterialId,
+            Long performedByUserId
+    );
 }
