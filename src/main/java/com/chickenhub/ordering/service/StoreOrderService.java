@@ -82,4 +82,10 @@ public interface StoreOrderService {
      * Cross-module Query: returns an order item if its parent order is APPROVED or FULFILLING (BR-DEM-01).
      */
     AllocatableOrderItemDto getAllocatableOrderItem(Long storeOrderItemId);
+
+    /**
+     * Cross-module Query: returns all APPROVED/FULFILLING order items sorted by OBR-01 priority
+     * (Requested Delivery Date ASC, then Approved At ASC).
+     */
+    List<AllocatableOrderItemDto> getApprovedDemandQueue(Long productId);
 }

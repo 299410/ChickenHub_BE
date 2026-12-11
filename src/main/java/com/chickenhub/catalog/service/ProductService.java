@@ -95,4 +95,44 @@ public class ProductService {
                 product.getProductCode(), product.getSafetyStockTarget(), product.getDailyCapacityLimit());
         return ProductDto.Response.fromEntity(product);
     }
+
+    @Transactional
+    public ProductDto.Response updateProduct(Long id, ProductDto.UpdateRequest request) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new BaseException(ErrorCode.PRODUCT_NOT_FOUND));
+        if (request.getCategoryId() != null && !categoryRepository.existsById(request.getCategoryId())) {
+            throw new BaseException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy danh mục: " + request.getCategoryId());
+        }
+        if (request.getUomId() != null && !uomRepository.existsById(request.getUomId())) {
+            throw new BaseException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy đơn vị tính: " + request.getUomId());
+        }
+        product.updateDetails(request.getName(), request.getDescription(), request.getCategoryId(), request.getUomId());
+        if (request.getShelfLifeDays() != null || request.getMinimumRemainingShelfLifeDays() != null) {
+            int newShelfLife = request.getShelfLifeDays() != null ? request.getShelfLifeDays() : product.getShelfLifeDays();
+            int newMrsl = request.getMinimumRemainingShelfLifeDays() != null
+                    ? request.getMinimumRemainingShelfLifeDays()
+                    : product.getMinimumRemainingShelfLifeDays();
+            product.updateShelfLifePolicy(newShelfLife, newMrsl);
+        }
+        if (request.getOrderable() != null) {
+            product.setOrderable(request.getOrderable());
+        }
+        return ProductDto.Response.fromEntity(productRepository.save(product));
+    }
+
+    @Transactional
+    public ProductDto.Response activateProduct(Long id) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new BaseException(ErrorCode.PRODUCT_NOT_FOUND));
+        product.activate();
+        return ProductDto.Response.fromEntity(productRepository.save(product));
+    }
+
+    @Transactional
+    public ProductDto.Response deactivateProduct(Long id) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new BaseException(ErrorCode.PRODUCT_NOT_FOUND));
+        product.deactivate();
+        return ProductDto.Response.fromEntity(productRepository.save(product));
+    }
 }

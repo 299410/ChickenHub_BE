@@ -55,4 +55,11 @@ public class AuthController {
         authService.changePassword(userId, request);
         return ApiResponse.success("Đổi mật khẩu thành công", null);
     }
+
+    @PostMapping("/logout")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Đăng xuất khỏi phiên làm việc hiện tại")
+    public ApiResponse<Void> logout() {
+        return ApiResponse.success("Đăng xuất thành công", null);
+    }
 }

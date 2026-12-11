@@ -30,4 +30,16 @@ public class ProductCategory extends BaseAuditableEntity {
         this.description = description != null ? description.trim() : null;
         this.active = true;
     }
+
+    public void update(String name, String description, Boolean active) {
+        if (name != null && !name.isBlank()) {
+            this.name = name.trim();
+        }
+        if (description != null) {
+            this.description = description.trim();
+        }
+        if (active != null) {
+            this.active = active;
+        }
+    }
 }

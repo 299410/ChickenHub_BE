@@ -104,6 +104,21 @@ public class Product extends BaseAuditableEntity {
         this.currentPrice = MoneyUtils.roundMoney(newPrice);
     }
 
+    public void updateDetails(String name, String description, Long categoryId, Long uomId) {
+        if (name != null && !name.isBlank()) {
+            this.name = name.trim();
+        }
+        if (description != null) {
+            this.description = description.trim();
+        }
+        if (categoryId != null) {
+            this.categoryId = categoryId;
+        }
+        if (uomId != null) {
+            this.uomId = uomId;
+        }
+    }
+
     public void updateShelfLifePolicy(int shelfLifeDays, int minimumRemainingShelfLifeDays) {
         if (shelfLifeDays <= 0 || minimumRemainingShelfLifeDays < 0 || minimumRemainingShelfLifeDays > shelfLifeDays) {
             throw new DomainRuleViolationException("Chính sách hạn dùng (MRSL) không hợp lệ");

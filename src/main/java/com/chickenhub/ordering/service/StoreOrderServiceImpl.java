@@ -382,8 +382,36 @@ public class StoreOrderServiceImpl implements StoreOrderService {
                 .productId(item.getProductId())
                 .approvedQuantity(item.getApprovedQuantity() != null ? item.getApprovedQuantity() : BigDecimal.ZERO)
                 .requestedDeliveryDate(order.getRequestedDeliveryDate())
+                .approvedAt(order.getApprovedAt())
                 .orderStatus(order.getStatus())
                 .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AllocatableOrderItemDto> getApprovedDemandQueue(Long productId) {
+        List<StoreOrder> orders = orderRepository.findByStatusInOrderByRequestedDeliveryDateAscApprovedAtAsc(
+                List.of(StoreOrderStatus.APPROVED, StoreOrderStatus.FULFILLING)
+        );
+        List<AllocatableOrderItemDto> queue = new ArrayList<>();
+        for (StoreOrder order : orders) {
+            for (StoreOrderItem item : order.getItems()) {
+                if (productId == null || Objects.equals(item.getProductId(), productId)) {
+                    queue.add(AllocatableOrderItemDto.builder()
+                            .orderId(order.getId())
+                            .orderNumber(order.getOrderNumber())
+                            .storeOrderItemId(item.getId())
+                            .storeId(order.getStoreId())
+                            .productId(item.getProductId())
+                            .approvedQuantity(item.getApprovedQuantity() != null ? item.getApprovedQuantity() : BigDecimal.ZERO)
+                            .requestedDeliveryDate(order.getRequestedDeliveryDate())
+                            .approvedAt(order.getApprovedAt())
+                            .orderStatus(order.getStatus())
+                            .build());
+                }
+            }
+        }
+        return queue;
     }
 
     private void validateOrderableProduct(Product product) {

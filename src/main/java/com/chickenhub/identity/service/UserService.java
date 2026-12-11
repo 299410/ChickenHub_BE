@@ -7,9 +7,11 @@ import com.chickenhub.identity.domain.UserStatus;
 import com.chickenhub.identity.dto.AdminResetPasswordRequest;
 import com.chickenhub.identity.dto.UserCreateRequest;
 import com.chickenhub.identity.dto.UserResponse;
+import com.chickenhub.identity.dto.UserUpdateRequest;
 import com.chickenhub.identity.repository.RoleRepository;
 import com.chickenhub.identity.repository.UserRepository;
 import com.chickenhub.shared.exception.BaseException;
+import com.chickenhub.shared.exception.DomainRuleViolationException;
 import com.chickenhub.shared.exception.ErrorCode;
 import com.chickenhub.shared.pagination.PageResponse;
 import lombok.RequiredArgsConstructor;
@@ -106,5 +108,47 @@ public class UserService {
         userRepository.save(targetUser);
 
         log.info("Actor id={} reset password for user {} (id={})", actorUserId, targetUser.getEmail(), targetUser.getId());
+    }
+
+    @Transactional
+    public UserResponse updateUser(Long id, UserUpdateRequest request) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new BaseException(ErrorCode.USER_NOT_FOUND));
+        user.updateProfile(request.getFullName(), request.getPhoneNumber());
+        if (request.getStoreId() != null || !user.hasRole(RoleCode.STORE_STAFF)) {
+            if (request.getStoreId() != null) {
+                user.assignStore(request.getStoreId());
+            }
+        }
+        User saved = userRepository.save(user);
+        log.info("Updated user {} (id={})", saved.getEmail(), saved.getId());
+        return UserResponse.fromEntity(saved);
+    }
+
+    @Transactional
+    public UserResponse assignRole(Long id, RoleCode roleCode) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new BaseException(ErrorCode.USER_NOT_FOUND));
+        Role role = roleRepository.findByCode(roleCode)
+                .orElseThrow(() -> new BaseException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy vai trò: " + roleCode));
+        user.addRole(role);
+        User saved = userRepository.save(user);
+        log.info("Assigned role {} to user {} (id={})", roleCode, saved.getEmail(), saved.getId());
+        return UserResponse.fromEntity(saved);
+    }
+
+    @Transactional
+    public UserResponse removeRole(Long id, RoleCode roleCode) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new BaseException(ErrorCode.USER_NOT_FOUND));
+        Role role = roleRepository.findByCode(roleCode)
+                .orElseThrow(() -> new BaseException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy vai trò: " + roleCode));
+        if (user.getRoles().size() <= 1 && user.hasRole(roleCode)) {
+            throw new DomainRuleViolationException("Người dùng phải có ít nhất một vai trò trong hệ thống");
+        }
+        user.removeRole(role);
+        User saved = userRepository.save(user);
+        log.info("Removed role {} from user {} (id={})", roleCode, saved.getEmail(), saved.getId());
+        return UserResponse.fromEntity(saved);
     }
 }
