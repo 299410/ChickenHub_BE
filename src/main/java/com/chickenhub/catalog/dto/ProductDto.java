@@ -56,6 +56,20 @@ public class ProductDto {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    public static class UpdateRequest {
+        private Long categoryId;
+        private Long uomId;
+        private String name;
+        private String description;
+        private Integer shelfLifeDays;
+        private Integer minimumRemainingShelfLifeDays;
+        private Boolean orderable;
+    }
+
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class UpdatePriceRequest {
         @NotNull(message = "Đơn giá mới không được để trống")
         @DecimalMin(value = "0.0", message = "Đơn giá mới phải >= 0")

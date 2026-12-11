@@ -36,7 +36,13 @@ public class Material extends BaseAuditableEntity {
     }
 
     public void updateInfo(String name, Long uomId) {
-        if (name != null) this.name = name.trim();
+        if (name != null && !name.isBlank()) this.name = name.trim();
         if (uomId != null) this.uomId = uomId;
+    }
+
+    public void updateStatus(String status) {
+        if ("ACTIVE".equalsIgnoreCase(status) || "INACTIVE".equalsIgnoreCase(status)) {
+            this.status = status.toUpperCase();
+        }
     }
 }

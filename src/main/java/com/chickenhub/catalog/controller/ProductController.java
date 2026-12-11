@@ -66,4 +66,27 @@ public class ProductController {
         ProductDto.Response response = productService.updatePlanningPolicy(id, request);
         return ApiResponse.success("Cập nhật chính sách sản xuất thành công", response);
     }
+
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @Operation(summary = "Cập nhật thông tin sản phẩm, MRSL, trạng thái orderable (FR-CAT-002, FR-POL-002)")
+    public ApiResponse<ProductDto.Response> updateProduct(
+            @PathVariable Long id,
+            @Valid @RequestBody ProductDto.UpdateRequest request) {
+        return ApiResponse.success("Cập nhật sản phẩm thành công", productService.updateProduct(id, request));
+    }
+
+    @PostMapping("/{id}/activate")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @Operation(summary = "Kích hoạt sản phẩm (ACTIVE)")
+    public ApiResponse<ProductDto.Response> activateProduct(@PathVariable Long id) {
+        return ApiResponse.success("Kích hoạt sản phẩm thành công", productService.activateProduct(id));
+    }
+
+    @PostMapping("/{id}/deactivate")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @Operation(summary = "Ngừng kinh doanh sản phẩm (INACTIVE & orderable=false)")
+    public ApiResponse<ProductDto.Response> deactivateProduct(@PathVariable Long id) {
+        return ApiResponse.success("Đã ngừng kích hoạt sản phẩm", productService.deactivateProduct(id));
+    }
 }

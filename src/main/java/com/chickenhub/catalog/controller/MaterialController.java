@@ -41,4 +41,13 @@ public class MaterialController {
     public ApiResponse<MaterialDto.Response> getMaterialById(@PathVariable Long id) {
         return ApiResponse.success(materialService.getMaterialById(id));
     }
+
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'KITCHEN_STAFF')")
+    @Operation(summary = "Cập nhật thông tin nguyên liệu (FR-CAT-003)")
+    public ApiResponse<MaterialDto.Response> updateMaterial(
+            @PathVariable Long id,
+            @Valid @RequestBody MaterialDto.UpdateRequest request) {
+        return ApiResponse.success("Cập nhật nguyên liệu thành công", materialService.updateMaterial(id, request));
+    }
 }

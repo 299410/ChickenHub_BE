@@ -51,4 +51,18 @@ public class MaterialService {
                 .orElseThrow(() -> new BaseException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy nguyên liệu: " + id));
         return MaterialDto.Response.fromEntity(material);
     }
+
+    @Transactional
+    public MaterialDto.Response updateMaterial(Long id, MaterialDto.UpdateRequest request) {
+        Material material = materialRepository.findById(id)
+                .orElseThrow(() -> new BaseException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy nguyên liệu: " + id));
+        if (request.getUomId() != null && !uomRepository.existsById(request.getUomId())) {
+            throw new BaseException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy đơn vị tính: " + request.getUomId());
+        }
+        material.updateInfo(request.getName(), request.getUomId());
+        if (request.getStatus() != null) {
+            material.updateStatus(request.getStatus());
+        }
+        return MaterialDto.Response.fromEntity(materialRepository.save(material));
+    }
 }

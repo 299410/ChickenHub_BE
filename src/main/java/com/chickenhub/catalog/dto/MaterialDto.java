@@ -27,6 +27,16 @@ public class MaterialDto {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    public static class UpdateRequest {
+        private Long uomId;
+        private String name;
+        private String status;
+    }
+
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class Response {
         private Long id;
         private String materialCode;
