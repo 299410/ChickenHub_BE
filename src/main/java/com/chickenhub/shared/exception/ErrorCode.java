@@ -53,6 +53,8 @@ public enum ErrorCode {
     // 422 Unprocessable Entity - Supply Chain Domain Invariants
     ORDER_PRODUCT_NOT_ORDERABLE(HttpStatus.UNPROCESSABLE_ENTITY, "ORDER_PRODUCT_NOT_ORDERABLE", "Sản phẩm không ở trạng thái ACTIVE hoặc không được phép đặt hàng"),
     MATERIAL_INSUFFICIENT_AVAILABLE(HttpStatus.UNPROCESSABLE_ENTITY, "MATERIAL_INSUFFICIENT_AVAILABLE", "Nguyên liệu khả dụng trong kho không đủ để phong tỏa sản xuất"),
+    FG_INSUFFICIENT_AVAILABLE(HttpStatus.UNPROCESSABLE_ENTITY, "FG_INSUFFICIENT_AVAILABLE", "Thành phẩm khả dụng (đạt chuẩn MRSL) trong kho không đủ để phân bổ/xuất hàng"),
+    SHIPMENT_STORE_MISMATCH(HttpStatus.UNPROCESSABLE_ENTITY, "SHIPMENT_STORE_MISMATCH", "Tất cả mặt hàng trong cùng một chuyến giao hàng phải thuộc cùng một Cửa hàng đích"),
     PRODUCTION_CAPACITY_EXCEEDED(HttpStatus.UNPROCESSABLE_ENTITY, "PRODUCTION_CAPACITY_EXCEEDED", "Tổng sản lượng trong ngày vượt quá trần công suất tối đa của Bếp"),
     RECIPE_NOT_ACTIVE(HttpStatus.UNPROCESSABLE_ENTITY, "RECIPE_NOT_ACTIVE", "Không tìm thấy công thức sản xuất ACTIVE cho sản phẩm này"),
     BATCH_EXPIRED(HttpStatus.UNPROCESSABLE_ENTITY, "BATCH_EXPIRED", "Lô hàng đã hết hạn sử dụng, tuyệt đối không được phép xuất kho"),

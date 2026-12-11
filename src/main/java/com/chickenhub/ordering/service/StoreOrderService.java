@@ -88,4 +88,10 @@ public interface StoreOrderService {
      * (Requested Delivery Date ASC, then Approved At ASC).
      */
     List<AllocatableOrderItemDto> getApprovedDemandQueue(Long productId);
+
+    /**
+     * Cross-module Command: transitions an APPROVED order to FULFILLING upon first Shipment dispatch.
+     * Idempotent if the order is already in FULFILLING state.
+     */
+    void markOrderFulfillingIfApproved(Long orderId, Long actorUserId, String actorEmail);
 }
