@@ -433,6 +433,25 @@ public class StoreOrderServiceImpl implements StoreOrderService {
         }
     }
 
+    @Override
+    @Transactional
+    public void markOrderCompletedIfFulfilling(Long orderId, Long actorUserId, String actorEmail, String reason) {
+        StoreOrder order = getOrderOrThrow(orderId);
+        if (order.getStatus() == StoreOrderStatus.FULFILLING) {
+            order.complete();
+            orderRepository.save(order);
+            recordStatusHistory(
+                    order.getId(),
+                    StoreOrderStatus.FULFILLING,
+                    StoreOrderStatus.COMPLETED,
+                    actorUserId,
+                    actorEmail,
+                    reason != null ? reason : "Hoàn tất nghĩa vụ đơn hàng (Accepted + Settled Shortfall >= Approved)"
+            );
+            log.info("StoreOrder {} transitioned FULFILLING -> COMPLETED", order.getOrderNumber());
+        }
+    }
+
     private void validateOrderableProduct(Product product) {
         if (!"ACTIVE".equalsIgnoreCase(product.getStatus()) || !product.isOrderable()) {
             throw new BaseException(
