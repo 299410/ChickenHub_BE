@@ -60,6 +60,19 @@ public class Product extends BaseAuditableEntity {
     @Column(name = "orderable", nullable = false)
     private boolean orderable = true;
 
+    /**
+     * Product-level Safety Stock target at Central Kitchen Warehouse (OBR-03, BR-PRD-06).
+     */
+    @Column(name = "safety_stock_target", nullable = false, precision = 18, scale = 3)
+    private BigDecimal safetyStockTarget = MoneyUtils.ZERO_QUANTITY;
+
+    /**
+     * Product-level max daily production capacity guardrail (OBR-04, BR-PRD-10).
+     * Null means fallback to global default capacity configuration.
+     */
+    @Column(name = "daily_capacity_limit", precision = 18, scale = 3)
+    private BigDecimal dailyCapacityLimit;
+
     public Product(String productCode, Long categoryId, Long uomId, String name, String description,
                    BigDecimal currentPrice, int shelfLifeDays, int minimumRemainingShelfLifeDays) {
         if (shelfLifeDays <= 0) {
@@ -97,6 +110,17 @@ public class Product extends BaseAuditableEntity {
         }
         this.shelfLifeDays = shelfLifeDays;
         this.minimumRemainingShelfLifeDays = minimumRemainingShelfLifeDays;
+    }
+
+    public void updatePlanningPolicy(BigDecimal safetyStockTarget, BigDecimal dailyCapacityLimit) {
+        if (safetyStockTarget != null && safetyStockTarget.compareTo(BigDecimal.ZERO) < 0) {
+            throw new DomainRuleViolationException("Định mức tồn kho an toàn (Safety Stock) không được âm");
+        }
+        if (dailyCapacityLimit != null && MoneyUtils.isZeroOrNegative(dailyCapacityLimit)) {
+            throw new DomainRuleViolationException("Trần công suất ngày (Daily Capacity Limit) phải lớn hơn 0");
+        }
+        this.safetyStockTarget = safetyStockTarget != null ? MoneyUtils.roundQuantity(safetyStockTarget) : MoneyUtils.ZERO_QUANTITY;
+        this.dailyCapacityLimit = dailyCapacityLimit != null ? MoneyUtils.roundQuantity(dailyCapacityLimit) : null;
     }
 
     public void setOrderable(boolean orderable) {

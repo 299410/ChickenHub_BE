@@ -141,6 +141,38 @@ public class MaterialBatch extends BaseAuditableEntity {
         assertStockInvariants();
     }
 
+    /**
+     * Returns unused material back to physical on-hand stock at Complete Production variance reconciliation (OBR-07, BR-MAT-09).
+     */
+    public void returnUnused(BigDecimal quantity) {
+        if (MoneyUtils.isZeroOrNegative(quantity)) {
+            throw new DomainRuleViolationException("Số lượng hoàn trả kho phải lớn hơn 0");
+        }
+        BigDecimal normalized = MoneyUtils.roundQuantity(quantity);
+        this.onHandQuantity = MoneyUtils.roundQuantity(this.onHandQuantity.add(normalized));
+        assertStockInvariants();
+    }
+
+    /**
+     * Deducts additional unreserved material from available stock when actual production usage exceeds issued quantity (OBR-07, BR-MAT-09).
+     */
+    public void deductUnreserved(BigDecimal quantity, LocalDate asOfDate) {
+        if (MoneyUtils.isZeroOrNegative(quantity)) {
+            throw new DomainRuleViolationException("Số lượng điều chỉnh xuất thêm phải lớn hơn 0");
+        }
+        if (isExpired(asOfDate)) {
+            throw new BaseException(ErrorCode.BATCH_EXPIRED,
+                    "Lô nguyên liệu " + this.batchNumber + " đã hết hạn (" + this.expiryDate + ")");
+        }
+        BigDecimal normalized = MoneyUtils.roundQuantity(quantity);
+        if (getAvailableQuantity().compareTo(normalized) < 0) {
+            throw new BaseException(ErrorCode.MATERIAL_INSUFFICIENT_AVAILABLE,
+                    "Lô " + this.batchNumber + " chỉ còn khả dụng " + getAvailableQuantity() + ", không đủ xuất bổ sung " + normalized);
+        }
+        this.onHandQuantity = MoneyUtils.roundQuantity(this.onHandQuantity.subtract(normalized));
+        assertStockInvariants();
+    }
+
     private void assertStockInvariants() {
         if (this.onHandQuantity.compareTo(BigDecimal.ZERO) < 0
                 || this.reservedQuantity.compareTo(BigDecimal.ZERO) < 0

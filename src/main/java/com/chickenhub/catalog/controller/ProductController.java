@@ -56,4 +56,14 @@ public class ProductController {
         ProductDto.Response response = productService.updatePrice(id, request);
         return ApiResponse.success("Cập nhật giá thành công", response);
     }
+
+    @PutMapping("/{id}/planning-policy")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @Operation(summary = "Cập nhật định mức tồn kho an toàn (Safety Stock) & trần công suất ngày (OBR-03, OBR-04)")
+    public ApiResponse<ProductDto.Response> updatePlanningPolicy(
+            @PathVariable Long id,
+            @Valid @RequestBody ProductDto.UpdatePlanningPolicyRequest request) {
+        ProductDto.Response response = productService.updatePlanningPolicy(id, request);
+        return ApiResponse.success("Cập nhật chính sách sản xuất thành công", response);
+    }
 }

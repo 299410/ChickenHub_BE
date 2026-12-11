@@ -84,4 +84,12 @@ public class FinishedGoodsInventoryService implements FinishedGoodsInventoryPort
                 .map(FinishedGoodsBatchResponse::fromEntity)
                 .toList();
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal getAvailableUnreservedQuantity(Long kitchenWarehouseId, Long productId, LocalDate referenceDate) {
+        LocalDate ref = referenceDate != null ? referenceDate : LocalDate.now();
+        BigDecimal available = batchRepository.sumAvailableUnreservedQuantity(kitchenWarehouseId, productId, ref);
+        return available != null ? available : BigDecimal.ZERO;
+    }
 }

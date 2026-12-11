@@ -35,6 +35,21 @@ public class ProductDto {
         private int shelfLifeDays;
         @Min(value = 0, message = "MRSL phải >= 0 ngày")
         private int minimumRemainingShelfLifeDays;
+        @DecimalMin(value = "0.0", message = "Safety Stock phải >= 0")
+        private BigDecimal safetyStockTarget;
+        @DecimalMin(value = "0.001", message = "Daily Capacity Limit phải > 0")
+        private BigDecimal dailyCapacityLimit;
+    }
+
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class UpdatePlanningPolicyRequest {
+        @DecimalMin(value = "0.0", message = "Safety Stock phải >= 0")
+        private BigDecimal safetyStockTarget;
+        @DecimalMin(value = "0.001", message = "Daily Capacity Limit phải > 0")
+        private BigDecimal dailyCapacityLimit;
     }
 
     @Getter
@@ -63,6 +78,8 @@ public class ProductDto {
         private int minimumRemainingShelfLifeDays;
         private String status;
         private boolean orderable;
+        private BigDecimal safetyStockTarget;
+        private BigDecimal dailyCapacityLimit;
 
         public static Response fromEntity(Product p) {
             return Response.builder()
@@ -77,6 +94,8 @@ public class ProductDto {
                     .minimumRemainingShelfLifeDays(p.getMinimumRemainingShelfLifeDays())
                     .status(p.getStatus())
                     .orderable(p.isOrderable())
+                    .safetyStockTarget(p.getSafetyStockTarget())
+                    .dailyCapacityLimit(p.getDailyCapacityLimit())
                     .build();
         }
     }

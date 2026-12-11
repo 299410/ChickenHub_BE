@@ -209,16 +209,44 @@ public class StoreOrder extends BaseAuditableEntity {
     }
 
     /**
-     * Approves order, sets approved quantities and freezes immutable unit price snapshot (BR-ORD-09, BR-ORD-10).
+     * Approves order, sets approved quantities and freezes immutable unit price snapshot (BR-ORD-08, BR-ORD-09, BR-ORD-10).
      */
     public void approve(Long coordinatorUserId, String coordinatorEmail,
                         Map<Long, BigDecimal> approvedQuantities,
                         Map<Long, BigDecimal> currentCatalogPrices) {
+        approve(coordinatorUserId, coordinatorEmail, approvedQuantities, currentCatalogPrices, null);
+    }
+
+    /**
+     * Approves order with BR-ORD-08 enforcement: Coordinator cannot silently reduce demand
+     * without either a prior revision cycle or an explicit traceable adjustment agreement note.
+     */
+    public void approve(Long coordinatorUserId, String coordinatorEmail,
+                        Map<Long, BigDecimal> approvedQuantities,
+                        Map<Long, BigDecimal> currentCatalogPrices,
+                        String adjustmentAgreementNote) {
         if (!status.canTransitionTo(StoreOrderStatus.APPROVED)) {
             throw new DomainRuleViolationException("Cannot approve order currently in status " + status);
         }
         if (items.isEmpty()) {
             throw new DomainRuleViolationException("Cannot approve an empty order");
+        }
+
+        boolean hasQuantityReduction = false;
+        for (StoreOrderItem item : items) {
+            BigDecimal approvedQty = approvedQuantities != null ? approvedQuantities.get(item.getProductId()) : null;
+            if (approvedQty != null && approvedQty.compareTo(item.getRequestedQuantity()) < 0) {
+                hasQuantityReduction = true;
+                break;
+            }
+        }
+
+        boolean hasPriorRevision = this.revisionNote != null && !this.revisionNote.trim().isEmpty();
+        boolean hasAgreementNote = adjustmentAgreementNote != null && !adjustmentAgreementNote.trim().isEmpty();
+        if (hasQuantityReduction && !hasPriorRevision && !hasAgreementNote) {
+            throw new DomainRuleViolationException(
+                    "Không được âm thầm giảm số lượng đặt hàng (BR-ORD-08). Vui lòng gửi yêu cầu điều chỉnh (REVISION_REQUESTED) hoặc cung cấp bằng chứng thỏa thuận (adjustmentAgreementNote)."
+            );
         }
 
         BigDecimal calculatedTotal = BigDecimal.ZERO.setScale(2);
@@ -291,6 +319,30 @@ public class StoreOrder extends BaseAuditableEntity {
         }
         this.status = StoreOrderStatus.COMPLETED;
         this.completedAt = Instant.now();
+    }
+
+    /**
+     * Shifts requested delivery date to the next delivery cycle when submitted after cut-off (OBR-02, BR-ORD-11).
+     */
+    public void shiftDeliveryDateForCutoff(LocalDate nextCycleDate) {
+        validateDeliveryDate(nextCycleDate);
+        this.requestedDeliveryDate = nextCycleDate;
+    }
+
+    /**
+     * Coordinator/Manager authorized cut-off exception with mandatory reason (OBR-02, BR-ORD-11).
+     */
+    public void applyCutoffOverride(LocalDate requestedDeliveryDate, String overrideReason) {
+        if (this.status != StoreOrderStatus.SUBMITTED && this.status != StoreOrderStatus.UNDER_REVIEW) {
+            throw new DomainRuleViolationException("Chỉ được ghi đè cut-off cho đơn ở trạng thái SUBMITTED hoặc UNDER_REVIEW (hiện tại: " + this.status + ")");
+        }
+        if (overrideReason == null || overrideReason.trim().isEmpty()) {
+            throw new DomainRuleViolationException("Lý do ghi đè cut-off là bắt buộc");
+        }
+        validateDeliveryDate(requestedDeliveryDate);
+        this.requestedDeliveryDate = requestedDeliveryDate;
+        this.cutoffOverridden = true;
+        this.cutoffOverrideReason = overrideReason.trim();
     }
 
     public void applyCutoffOverride(String overrideReason) {

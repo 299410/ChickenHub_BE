@@ -29,4 +29,13 @@ public interface FinishedGoodsInventoryPort {
             int shelfLifeDays,
             Long performedByUserId
     );
+
+    /**
+     * Returns total non-expired, unreserved available FG quantity for a product in a kitchen warehouse (OBR-03).
+     */
+    BigDecimal getAvailableUnreservedQuantity(
+            Long kitchenWarehouseId,
+            Long productId,
+            LocalDate referenceDate
+    );
 }
