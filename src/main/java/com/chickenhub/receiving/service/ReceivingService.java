@@ -12,6 +12,7 @@ import com.chickenhub.receiving.repository.DiscrepancyRepository;
 import com.chickenhub.receiving.repository.FulfillmentSettlementRepository;
 import com.chickenhub.receiving.repository.ReceivingItemRepository;
 import com.chickenhub.receiving.repository.ReceivingRepository;
+import com.chickenhub.receiving.service.port.ReceivingBillingPort;
 import com.chickenhub.receiving.service.port.ReceivingStoreInventoryPort;
 import com.chickenhub.shared.exception.BaseException;
 import com.chickenhub.shared.exception.DomainRuleViolationException;
@@ -47,6 +48,7 @@ public class ReceivingService {
     private final StoreOrderService storeOrderService;
     private final FinishedGoodsInventoryService finishedGoodsInventoryService;
     private final ReceivingStoreInventoryPort storeInventoryPort;
+    private final ReceivingBillingPort billingPort;
 
     /**
      * Starts Store Receiving inspection for a DELIVERED Shipment (BR-REC-01, BR-SHP-08).
@@ -171,6 +173,18 @@ public class ReceivingService {
                         item.getId(),
                         actorUserId
                 );
+                // ADR-002 / BR-BIL-01: Generate BillableTransaction strictly from Accepted Quantity x Unit Price Snapshot
+                AllocatableOrderItemDto orderItemDto = storeOrderService.getAllocatableOrderItem(item.getStoreOrderItemId());
+                billingPort.recordBillableTransaction(
+                        saved.getStoreId(),
+                        saved.getId(),
+                        item.getId(),
+                        item.getStoreOrderItemId(),
+                        null,
+                        "RECEIVING",
+                        item.getAcceptedQuantity(),
+                        orderItemDto.getUnitPriceSnapshot()
+                );
             }
         }
 
@@ -266,6 +280,18 @@ public class ReceivingService {
                     saved.getId(),
                     actorUserId,
                     saved.getResolutionNote()
+            );
+            // BR-REC-08 / BR-BIL-04: ACCEPT_EXTRA generates an independent BillableTransaction
+            AllocatableOrderItemDto orderItemDto = storeOrderService.getAllocatableOrderItem(item.getStoreOrderItemId());
+            billingPort.recordBillableTransaction(
+                    receiving.getStoreId(),
+                    receiving.getId(),
+                    item.getId(),
+                    item.getStoreOrderItemId(),
+                    saved.getId(),
+                    "ACCEPT_EXTRA",
+                    saved.getQuantity(),
+                    orderItemDto.getUnitPriceSnapshot()
             );
         }
 
