@@ -5,7 +5,9 @@ import com.chickenhub.inventory.material.domain.MaterialBatch;
 import com.chickenhub.inventory.material.domain.MaterialInventoryMovement;
 import com.chickenhub.inventory.material.domain.MaterialMovementType;
 import com.chickenhub.inventory.material.domain.MaterialReservation;
+import com.chickenhub.inventory.material.dto.MaterialAdjustmentRequest;
 import com.chickenhub.inventory.material.dto.MaterialBatchResponse;
+import com.chickenhub.inventory.material.dto.MaterialMovementResponse;
 import com.chickenhub.inventory.material.dto.MaterialReceiptRequest;
 import com.chickenhub.inventory.material.repository.MaterialBatchRepository;
 import com.chickenhub.inventory.material.repository.MaterialInventoryMovementRepository;
@@ -14,6 +16,7 @@ import com.chickenhub.inventory.shared.ReservationStatus;
 import com.chickenhub.organization.service.KitchenService;
 import com.chickenhub.production.service.port.MaterialInventoryPort;
 import com.chickenhub.shared.exception.BaseException;
+import com.chickenhub.shared.exception.DomainRuleViolationException;
 import com.chickenhub.shared.exception.ErrorCode;
 import com.chickenhub.shared.util.MoneyUtils;
 import lombok.RequiredArgsConstructor;
@@ -83,6 +86,45 @@ public class MaterialInventoryService implements MaterialInventoryPort {
         return batchRepository.searchBatches(kitchenWarehouseId, materialId).stream()
                 .map(MaterialBatchResponse::fromEntity)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<MaterialMovementResponse> getBatchMovements(Long batchId) {
+        if (!batchRepository.existsById(batchId)) {
+            throw new BaseException(ErrorCode.MATERIAL_BATCH_NOT_FOUND);
+        }
+        return movementRepository.findByMaterialBatchIdOrderByOccurredAtDesc(batchId).stream()
+                .map(MaterialMovementResponse::fromEntity)
+                .toList();
+    }
+
+    @Transactional
+    public MaterialBatchResponse adjustMaterialBatch(Long batchId, MaterialAdjustmentRequest request, Long performedByUserId) {
+        MaterialBatch batch = batchRepository.findByIdForUpdate(batchId)
+                .orElseThrow(() -> new BaseException(ErrorCode.MATERIAL_BATCH_NOT_FOUND));
+
+        MaterialMovementType type = request.getMovementType();
+        if (type == MaterialMovementType.ADJUSTMENT_IN) {
+            batch.returnUnused(request.getQuantity());
+        } else if (type == MaterialMovementType.ADJUSTMENT_OUT) {
+            batch.deductUnreserved(request.getQuantity(), LocalDate.now());
+        } else if (type == MaterialMovementType.DISPOSAL) {
+            batch.dispose(request.getQuantity());
+        } else {
+            throw new DomainRuleViolationException("Chỉ hỗ trợ loại điều chỉnh thủ công: ADJUSTMENT_IN, ADJUSTMENT_OUT, DISPOSAL");
+        }
+
+        MaterialBatch saved = batchRepository.save(batch);
+        movementRepository.save(new MaterialInventoryMovement(
+                saved.getId(),
+                type,
+                request.getQuantity(),
+                null,
+                performedByUserId,
+                request.getReason().trim()
+        ));
+        log.info("Adjusted MaterialBatch {} type={} qty={} by user {}", saved.getBatchNumber(), type, request.getQuantity(), performedByUserId);
+        return MaterialBatchResponse.fromEntity(saved);
     }
 
     @Override

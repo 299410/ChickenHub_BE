@@ -173,6 +173,22 @@ public class MaterialBatch extends BaseAuditableEntity {
         assertStockInvariants();
     }
 
+    /**
+     * Disposes damaged or expired unreserved material from on-hand stock (FR-MAT-009).
+     */
+    public void dispose(BigDecimal quantity) {
+        if (MoneyUtils.isZeroOrNegative(quantity)) {
+            throw new DomainRuleViolationException("Số lượng hủy tồn kho phải lớn hơn 0");
+        }
+        BigDecimal normalized = MoneyUtils.roundQuantity(quantity);
+        if (getAvailableQuantity().compareTo(normalized) < 0) {
+            throw new BaseException(ErrorCode.INVENTORY_NEGATIVE_STOCK,
+                    "Lô " + this.batchNumber + " chỉ còn khả dụng " + getAvailableQuantity() + ", không thể hủy " + normalized);
+        }
+        this.onHandQuantity = MoneyUtils.roundQuantity(this.onHandQuantity.subtract(normalized));
+        assertStockInvariants();
+    }
+
     private void assertStockInvariants() {
         if (this.onHandQuantity.compareTo(BigDecimal.ZERO) < 0
                 || this.reservedQuantity.compareTo(BigDecimal.ZERO) < 0
