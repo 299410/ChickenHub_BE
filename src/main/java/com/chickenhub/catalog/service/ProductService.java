@@ -49,6 +49,9 @@ public class ProductService {
                 request.getShelfLifeDays(),
                 request.getMinimumRemainingShelfLifeDays()
         );
+        if (request.getSafetyStockTarget() != null || request.getDailyCapacityLimit() != null) {
+            product.updatePlanningPolicy(request.getSafetyStockTarget(), request.getDailyCapacityLimit());
+        }
 
         Product saved = productRepository.save(product);
         log.info("Created new Product {} [MRSL: {}d / ShelfLife: {}d]", saved.getProductCode(), saved.getMinimumRemainingShelfLifeDays(), saved.getShelfLifeDays());
@@ -80,6 +83,16 @@ public class ProductService {
                 .orElseThrow(() -> new BaseException(ErrorCode.PRODUCT_NOT_FOUND));
         product.updatePrice(request.getNewPrice());
         log.info("Updated price for Product {}: {}", product.getProductCode(), product.getCurrentPrice());
+        return ProductDto.Response.fromEntity(product);
+    }
+
+    @Transactional
+    public ProductDto.Response updatePlanningPolicy(Long id, ProductDto.UpdatePlanningPolicyRequest request) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new BaseException(ErrorCode.PRODUCT_NOT_FOUND));
+        product.updatePlanningPolicy(request.getSafetyStockTarget(), request.getDailyCapacityLimit());
+        log.info("Updated planning policy for Product {}: safetyStock={}, dailyCapacity={}",
+                product.getProductCode(), product.getSafetyStockTarget(), product.getDailyCapacityLimit());
         return ProductDto.Response.fromEntity(product);
     }
 }

@@ -5,6 +5,7 @@ import com.chickenhub.production.dto.request.CancelProductionPlanRequest;
 import com.chickenhub.production.dto.request.CompleteProductionRequest;
 import com.chickenhub.production.dto.request.CreateProductionPlanRequest;
 import com.chickenhub.production.dto.response.ProductionPlanResponse;
+import com.chickenhub.production.dto.response.SuggestedProductionRequirementResponse;
 import com.chickenhub.production.service.ProductionPlanService;
 import com.chickenhub.security.CurrentUser;
 import com.chickenhub.shared.dto.ApiResponse;
@@ -19,6 +20,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/production-plans")
@@ -46,6 +48,15 @@ public class ProductionPlanController {
         ProductionPlanResponse response = productionPlanService.createPlan(
                 request, CurrentUser.getUserId(), CurrentUser.isAdminOrManager());
         return ApiResponse.success("Tạo kế hoạch sản xuất thành công", response);
+    }
+
+    @GetMapping("/suggested-requirements")
+    @PreAuthorize("hasAnyRole('COORDINATOR', 'MANAGER', 'KITCHEN_STAFF', 'ADMIN')")
+    @Operation(summary = "Đề xuất Nhu cầu sản xuất ròng (Net Production Requirement) theo Confirmed Demand + Safety Stock - Available FG (OBR-03)")
+    public ApiResponse<List<SuggestedProductionRequirementResponse>> getSuggestedRequirements(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deliveryDate,
+            @RequestParam Long kitchenWarehouseId) {
+        return ApiResponse.success(productionPlanService.getSuggestedRequirements(deliveryDate, kitchenWarehouseId));
     }
 
     @GetMapping("/{id}")

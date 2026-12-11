@@ -3,6 +3,7 @@ package com.chickenhub.production.service;
 import com.chickenhub.catalog.dto.ProductDto;
 import com.chickenhub.catalog.service.ProductService;
 import com.chickenhub.ordering.dto.response.AllocatableOrderItemDto;
+import com.chickenhub.ordering.dto.response.ConfirmedDemandResponse;
 import com.chickenhub.ordering.service.StoreOrderService;
 import com.chickenhub.organization.service.KitchenService;
 import com.chickenhub.production.domain.MaterialRequirement;
@@ -10,6 +11,7 @@ import com.chickenhub.production.domain.ProductionPlan;
 import com.chickenhub.production.domain.ProductionPlanStatus;
 import com.chickenhub.production.dto.request.*;
 import com.chickenhub.production.dto.response.ProductionPlanResponse;
+import com.chickenhub.production.dto.response.SuggestedProductionRequirementResponse;
 import com.chickenhub.production.repository.ProductionPlanAllocationRepository;
 import com.chickenhub.production.repository.ProductionPlanRepository;
 import com.chickenhub.production.service.port.FinishedGoodsInventoryPort;
@@ -70,26 +72,29 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
                     "Không tìm thấy Kho bếp: " + request.getKitchenWarehouseId());
         }
 
-        // Validate Product exists
-        productService.getProductById(request.getProductId());
+        // Validate Product exists & load product-level capacity guardrail (OBR-04)
+        ProductDto.Response product = productService.getProductById(request.getProductId());
 
         // BR-PRD-01: Must have an ACTIVE Recipe version
         RecipeDto.Response activeRecipe = recipeService.findActiveRecipe(request.getProductId())
                 .orElseThrow(() -> new BaseException(ErrorCode.RECIPE_NOT_ACTIVE));
 
-        // OBR-04: Daily capacity guardrail check
-        BigDecimal existingDailyPlanned = planRepository.sumActivePlannedQuantityByWarehouseAndDate(
-                request.getKitchenWarehouseId(), request.getPlannedDate(), ProductionPlanStatus.CANCELLED);
-        BigDecimal projectedDailyTotal = MoneyUtils.roundQuantity(existingDailyPlanned.add(request.getPlannedQuantity()));
+        // OBR-04 / BR-PRD-10: Capacity guardrail per Product + Planned Date
+        BigDecimal effectiveCapacityLimit = product.getDailyCapacityLimit() != null
+                ? product.getDailyCapacityLimit()
+                : dailyCapacityLimit;
+        BigDecimal existingProductDailyPlanned = planRepository.sumActivePlannedQuantityByWarehouseProductAndDate(
+                request.getKitchenWarehouseId(), request.getProductId(), request.getPlannedDate(), ProductionPlanStatus.CANCELLED);
+        BigDecimal projectedDailyTotal = MoneyUtils.roundQuantity(existingProductDailyPlanned.add(request.getPlannedQuantity()));
 
-        boolean exceedsCapacity = dailyCapacityLimit != null && projectedDailyTotal.compareTo(dailyCapacityLimit) > 0;
+        boolean exceedsCapacity = effectiveCapacityLimit != null && projectedDailyTotal.compareTo(effectiveCapacityLimit) > 0;
         if (exceedsCapacity) {
             boolean hasOverrideReason = request.getCapacityOverrideReason() != null
                     && !request.getCapacityOverrideReason().trim().isEmpty();
             if (!isManagerOrAdmin || !hasOverrideReason) {
                 throw new BaseException(ErrorCode.PRODUCTION_CAPACITY_EXCEEDED,
-                        String.format("Tổng sản lượng ngày %s (%s) vượt trần công suất (%s). Chỉ MANAGER được ghi đè kèm lý do.",
-                                request.getPlannedDate(), projectedDailyTotal, dailyCapacityLimit));
+                        String.format("Tổng sản lượng sản phẩm %s ngày %s (%s) vượt trần công suất (%s). Chỉ MANAGER được ghi đè kèm lý do.",
+                                product.getProductCode(), request.getPlannedDate(), projectedDailyTotal, effectiveCapacityLimit));
             }
         }
 
@@ -209,15 +214,19 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
     public ProductionPlanResponse markReady(Long planId) {
         ProductionPlan plan = getPlanOrThrow(planId);
 
-        // Re-verify daily capacity guardrail unless explicitly overridden by MANAGER
-        if (!plan.isCapacityOverridden() && dailyCapacityLimit != null) {
-            BigDecimal othersDailyPlanned = planRepository.sumActivePlannedQuantityByWarehouseAndDateExcludingPlan(
-                    plan.getKitchenWarehouseId(), plan.getPlannedDate(), ProductionPlanStatus.CANCELLED, plan.getId());
-            BigDecimal projectedTotal = MoneyUtils.roundQuantity(othersDailyPlanned.add(plan.getPlannedQuantity()));
-            if (projectedTotal.compareTo(dailyCapacityLimit) > 0) {
+        // Re-verify Product + Planned Date capacity guardrail unless explicitly overridden by MANAGER (OBR-04)
+        ProductDto.Response product = productService.getProductById(plan.getProductId());
+        BigDecimal effectiveCapacityLimit = product.getDailyCapacityLimit() != null
+                ? product.getDailyCapacityLimit()
+                : dailyCapacityLimit;
+        if (!plan.isCapacityOverridden() && effectiveCapacityLimit != null) {
+            BigDecimal othersProductDailyPlanned = planRepository.sumActivePlannedQuantityByWarehouseProductAndDateExcludingPlan(
+                    plan.getKitchenWarehouseId(), plan.getProductId(), plan.getPlannedDate(), ProductionPlanStatus.CANCELLED, plan.getId());
+            BigDecimal projectedTotal = MoneyUtils.roundQuantity(othersProductDailyPlanned.add(plan.getPlannedQuantity()));
+            if (projectedTotal.compareTo(effectiveCapacityLimit) > 0) {
                 throw new BaseException(ErrorCode.PRODUCTION_CAPACITY_EXCEEDED,
-                        String.format("Tổng sản lượng ngày %s (%s) vượt trần công suất (%s)",
-                                plan.getPlannedDate(), projectedTotal, dailyCapacityLimit));
+                        String.format("Tổng sản lượng sản phẩm %s ngày %s (%s) vượt trần công suất (%s)",
+                                product.getProductCode(), plan.getPlannedDate(), projectedTotal, effectiveCapacityLimit));
             }
         }
 
@@ -261,6 +270,16 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
 
         plan.completeProduction(request.getActualQuantity(), actualConsumptionMap);
 
+        // OBR-07 / BR-MAT-09: Reconcile actual material usage variance with physical MaterialBatch stock
+        if (!actualConsumptionMap.isEmpty()) {
+            materialInventoryPort.reconcileMaterialVarianceForPlan(
+                    plan.getId(),
+                    plan.getKitchenWarehouseId(),
+                    actualConsumptionMap,
+                    performedByUserId
+            );
+        }
+
         ProductDto.Response product = productService.getProductById(plan.getProductId());
         LocalDate productionDate = request.getProductionDate() != null ? request.getProductionDate() : LocalDate.now();
 
@@ -297,6 +316,62 @@ public class ProductionPlanServiceImpl implements ProductionPlanService {
         ProductionPlan saved = planRepository.save(plan);
         log.info("ProductionPlan {} cancelled. Reason: {}", saved.getPlanNumber(), saved.getCancellationReason());
         return ProductionPlanResponse.fromEntity(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SuggestedProductionRequirementResponse> getSuggestedRequirements(LocalDate deliveryDate, Long kitchenWarehouseId) {
+        if (!kitchenService.existsWarehouseById(kitchenWarehouseId)) {
+            throw new BaseException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy Kho bếp: " + kitchenWarehouseId);
+        }
+
+        List<ConfirmedDemandResponse> confirmedDemands = storeOrderService.getConfirmedDemand(deliveryDate, null);
+        List<SuggestedProductionRequirementResponse> suggestions = new ArrayList<>();
+
+        for (ConfirmedDemandResponse demand : confirmedDemands) {
+            ProductDto.Response product = productService.getProductById(demand.getProductId());
+
+            BigDecimal confirmedQty = MoneyUtils.roundQuantity(demand.getTotalConfirmedQuantity());
+            BigDecimal existingPlanned = MoneyUtils.roundQuantity(
+                    planRepository.sumActivePlannedQuantityByWarehouseProductAndDate(
+                            kitchenWarehouseId, demand.getProductId(), deliveryDate, ProductionPlanStatus.CANCELLED)
+            );
+            BigDecimal uncoveredDemand = MoneyUtils.roundQuantity(
+                    confirmedQty.subtract(existingPlanned).max(BigDecimal.ZERO)
+            );
+            BigDecimal targetSafetyStock = product.getSafetyStockTarget() != null
+                    ? MoneyUtils.roundQuantity(product.getSafetyStockTarget())
+                    : MoneyUtils.ZERO_QUANTITY;
+            BigDecimal availableUnreservedFg = MoneyUtils.roundQuantity(
+                    finishedGoodsInventoryPort.getAvailableUnreservedQuantity(kitchenWarehouseId, demand.getProductId(), deliveryDate)
+            );
+
+            // OBR-03 / BR-PRD-06: Net Production Requirement = max(0, Uncovered Approved Demand + Target Safety Stock - Available Unreserved FG)
+            BigDecimal netSuggested = MoneyUtils.roundQuantity(
+                    uncoveredDemand.add(targetSafetyStock).subtract(availableUnreservedFg).max(BigDecimal.ZERO)
+            );
+            BigDecimal effectiveCapacityLimit = product.getDailyCapacityLimit() != null
+                    ? product.getDailyCapacityLimit()
+                    : dailyCapacityLimit;
+
+            suggestions.add(SuggestedProductionRequirementResponse.builder()
+                    .deliveryDate(deliveryDate)
+                    .kitchenWarehouseId(kitchenWarehouseId)
+                    .productId(demand.getProductId())
+                    .productCode(demand.getProductCode())
+                    .productName(demand.getProductName())
+                    .uomCode(demand.getUomCode())
+                    .confirmedDemand(confirmedQty)
+                    .existingPlannedQuantity(existingPlanned)
+                    .uncoveredApprovedDemand(uncoveredDemand)
+                    .targetSafetyStock(targetSafetyStock)
+                    .availableUnreservedFg(availableUnreservedFg)
+                    .suggestedNetProductionRequirement(netSuggested)
+                    .dailyCapacityLimit(effectiveCapacityLimit)
+                    .build());
+        }
+
+        return suggestions;
     }
 
     private ProductionPlan getPlanOrThrow(Long planId) {

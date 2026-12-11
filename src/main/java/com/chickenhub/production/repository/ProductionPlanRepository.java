@@ -46,4 +46,40 @@ public interface ProductionPlanRepository
             @Param("plannedDate") LocalDate plannedDate,
             @Param("cancelledStatus") ProductionPlanStatus cancelledStatus,
             @Param("excludePlanId") Long excludePlanId);
+
+    /**
+     * Sums planned quantity for a specific Product + Planned Date in a kitchen warehouse (OBR-04, BR-PRD-10).
+     */
+    @Query("""
+            SELECT COALESCE(SUM(p.plannedQuantity), 0)
+            FROM ProductionPlan p
+            WHERE p.kitchenWarehouseId = :warehouseId
+              AND p.productId = :productId
+              AND p.plannedDate = :plannedDate
+              AND p.status <> :cancelledStatus
+            """)
+    BigDecimal sumActivePlannedQuantityByWarehouseProductAndDate(
+            @Param("warehouseId") Long kitchenWarehouseId,
+            @Param("productId") Long productId,
+            @Param("plannedDate") LocalDate plannedDate,
+            @Param("cancelledStatus") ProductionPlanStatus cancelledStatus);
+
+    /**
+     * Same as above, excluding a specific plan ID (used when re-checking capacity on markReady).
+     */
+    @Query("""
+            SELECT COALESCE(SUM(p.plannedQuantity), 0)
+            FROM ProductionPlan p
+            WHERE p.kitchenWarehouseId = :warehouseId
+              AND p.productId = :productId
+              AND p.plannedDate = :plannedDate
+              AND p.status <> :cancelledStatus
+              AND p.id <> :excludePlanId
+            """)
+    BigDecimal sumActivePlannedQuantityByWarehouseProductAndDateExcludingPlan(
+            @Param("warehouseId") Long kitchenWarehouseId,
+            @Param("productId") Long productId,
+            @Param("plannedDate") LocalDate plannedDate,
+            @Param("cancelledStatus") ProductionPlanStatus cancelledStatus,
+            @Param("excludePlanId") Long excludePlanId);
 }
