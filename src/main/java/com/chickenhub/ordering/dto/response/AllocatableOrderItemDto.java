@@ -21,6 +21,7 @@ public class AllocatableOrderItemDto {
     Long storeId;
     Long productId;
     BigDecimal approvedQuantity;
+    BigDecimal unitPriceSnapshot;
     LocalDate requestedDeliveryDate;
     Instant approvedAt;
     StoreOrderStatus orderStatus;
