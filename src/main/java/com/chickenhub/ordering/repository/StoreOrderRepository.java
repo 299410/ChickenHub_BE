@@ -28,6 +28,8 @@ public interface StoreOrderRepository extends JpaRepository<StoreOrder, Long>, J
 
     List<StoreOrder> findByRequestedDeliveryDateAndStatusIn(LocalDate deliveryDate, Collection<StoreOrderStatus> statuses);
 
+    List<StoreOrder> findByStatusInOrderByRequestedDeliveryDateAscApprovedAtAsc(Collection<StoreOrderStatus> statuses);
+
     @Query("SELECT COUNT(o) FROM StoreOrder o WHERE o.requestedDeliveryDate = :date")
     long countByRequestedDeliveryDate(@Param("date") LocalDate date);
 }

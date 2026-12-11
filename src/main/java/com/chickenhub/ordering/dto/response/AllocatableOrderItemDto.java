@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Value;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 
 /**
@@ -21,5 +22,6 @@ public class AllocatableOrderItemDto {
     Long productId;
     BigDecimal approvedQuantity;
     LocalDate requestedDeliveryDate;
+    Instant approvedAt;
     StoreOrderStatus orderStatus;
 }
