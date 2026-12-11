@@ -414,6 +414,25 @@ public class StoreOrderServiceImpl implements StoreOrderService {
         return queue;
     }
 
+    @Override
+    @Transactional
+    public void markOrderFulfillingIfApproved(Long orderId, Long actorUserId, String actorEmail) {
+        StoreOrder order = getOrderOrThrow(orderId);
+        if (order.getStatus() == StoreOrderStatus.APPROVED) {
+            order.startFulfillment();
+            orderRepository.save(order);
+            recordStatusHistory(
+                    order.getId(),
+                    StoreOrderStatus.APPROVED,
+                    StoreOrderStatus.FULFILLING,
+                    actorUserId,
+                    actorEmail,
+                    "Xuất kho chuyến giao hàng đầu tiên (Shipment Dispatched)"
+            );
+            log.info("StoreOrder {} transitioned APPROVED -> FULFILLING", order.getOrderNumber());
+        }
+    }
+
     private void validateOrderableProduct(Product product) {
         if (!"ACTIVE".equalsIgnoreCase(product.getStatus()) || !product.isOrderable()) {
             throw new BaseException(
