@@ -1,0 +1,38 @@
+version: "3.8"
+
+services:
+  ckms-backend:
+    build: .
+    image: central-kitchen-management:1.0
+    container_name: ckms-backend-prod
+    ports:
+      - "8080:8080"
+    restart: always
+    environment:
+      # Sẽ truyền các thông số môi trường thật lúc chạy hoặc load từ .env trên server
+      - SPRING_PROFILES_ACTIVE=prod
+      # --- Thông tin từ .env gốc sẽ điền ở server ---
+      - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL}
+      - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
+      - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRATION=${JWT_EXPIRATION}
+      - SERVER_PORT=8080
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS}
+      - FRONTEND_VERIFY_URL=${FRONTEND_VERIFY_URL}
+      - FRONTEND_RESET_PASSWORD_URL=${FRONTEND_RESET_PASSWORD_URL}
+      - VNPAY_TMN_CODE=${VNPAY_TMN_CODE}
+      - VNPAY_HASH_SECRET=${VNPAY_HASH_SECRET}
+      - VNPAY_RETURN_URL=${VNPAY_RETURN_URL}
+      - AHAMOVE_API_KEY=${AHAMOVE_API_KEY}
+      - AHAMOVE_PHONE=${AHAMOVE_PHONE}
+      - AHAMOVE_CALLBACK_URL=${AHAMOVE_CALLBACK_URL}
+      - GOONG_API_KEY=${GOONG_API_KEY}
+      - GOONG_BASE_URL=${GOONG_BASE_URL}
+      - GOONG_TIMEOUT_MS=${GOONG_TIMEOUT_MS}
+      - MAIL_HOST=${MAIL_HOST}
+      - MAIL_PORT=${MAIL_PORT}
+      - MAIL_USERNAME=${MAIL_USERNAME}
+      - MAIL_PASSWORD=${MAIL_PASSWORD}
+      - MAIL_SMTP_AUTH=true
+      - MAIL_STARTTLS_ENABLE=true
